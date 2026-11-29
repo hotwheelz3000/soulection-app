@@ -178,10 +178,8 @@ enum FavoritesScript {
             '.sr-new{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:5px;background:#fff;color:' + BG + ';font-size:11px;line-height:14px;font-weight:700;letter-spacing:.06em;vertical-align:2px}',
             '.sr-x{position:absolute;top:4px;right:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;margin:0;color:' + TEXT + ';-webkit-appearance:none;appearance:none;cursor:pointer;-webkit-tap-highlight-color:transparent;z-index:2}',
             '.sr-x svg{width:20px;height:20px;display:block}',
-            '.sr-x:active{opacity:.6}',
             '.sr-more{-webkit-appearance:none;appearance:none;background:none;border:0;margin:0;padding:10px 6px;color:' + TEXT + ';display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}',
             '.sr-more svg{width:22px;height:22px;display:block}',
-            '.sr-more,.sr-np-more{transition:color .15s ease}',
             '.sr-more.sr-on,.sr-np-more.sr-on{color:#fff}',
             '.sr-more:not(.sr-on),.sr-np-more:not(.sr-on){color:' + MUTED + '}',
             '.sr-search{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:9px 12px;border:1px solid ' + BORDER + ';border-radius:9px;background:' + BG + ';color:#fff;font-family:' + FONT + ';font-size:16px;line-height:20px;-webkit-appearance:none;appearance:none}',
@@ -189,6 +187,19 @@ enum FavoritesScript {
             '.sr-sleep-custom{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid ' + BORDER + '}',
             '.sr-sleep-custom .sr-sleep-row{flex:1;border-bottom:0}',
             '.sr-np-more{font-size:26px}', // top right, the same size as the close arrow across from it
+            // Polish: one press feel for every button (a slight shrink), bigger invisible tap
+            // areas, a faint edge on covers so dark art doesn't melt into the background, a
+            // heart that pops in when you like a song, and tidier line breaks.
+            '.sr-x,.sr-more,.sr-np-more,.sr-heart,.sr-np-icon,.sr-np-act,.sr-np-play,.sr-welcome-go{transition:transform .12s ease-out,color .15s ease}',
+            '.sr-x:active,.sr-more:active,.sr-heart:active,.sr-np-icon:active,.sr-np-act:active,.sr-np-play:active,.sr-welcome-go:active{transform:scale(.96)}',
+            '.sr-more,.sr-heart,.sr-np-icon{position:relative}',
+            '.sr-more::before,.sr-heart::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}',
+            '.sr-np-icon::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}',
+            '.sr-ready-img,.sr-np-songs-head img,.sr-continue-item img,.sr-np-cover,.sr-item-main img,.sr-mo-img{outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}',
+            '@keyframes sr-pop{from{transform:scale(.25);opacity:0;filter:blur(4px)}to{transform:none;opacity:1;filter:none}}',
+            '.sr-heart.sr-pop svg{animation:sr-pop .3s ease-out}',
+            '.sr-help-title{text-wrap:balance}',
+            '.sr-help-desc,.sr-welcome-sub{text-wrap:pretty}',
             '@media (prefers-reduced-motion: reduce){[class*="sr-"],[class*="sr-"] *,[class*="sr-"]::after{animation:none !important;transition:none !important}}',
             // Raise the site's own text greys too (Tailwind classes on radio.soulection.com).
             'html body{color:' + TEXT + '}',
@@ -401,7 +412,6 @@ enum FavoritesScript {
             '.sr-welcome .sr-help-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;border-bottom:1px solid ' + BORDER + '}',
             '.sr-welcome-title,.sr-welcome-sub,.sr-welcome-check,.sr-welcome-go{flex:none}',
             '.sr-welcome-go{-webkit-appearance:none;appearance:none;flex:none;margin-top:16px;width:100%;height:52px;border:0;border-radius:9999px;background:#fff;color:' + BG + ';font-family:' + FONT + ';font-size:17px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}',
-            '.sr-welcome-go:active{transform:scale(.98)}',
             '.sr-tape-top{font-size:25px;padding:8px;margin:0 -4px 0 0;flex:none;align-self:center}',
             '.sr-tape-top[aria-pressed="true"]{color:#fff}',
             '.sr-tape-top[aria-pressed="true"] svg{fill:none}',
@@ -460,7 +470,6 @@ enum FavoritesScript {
             '.sr-np-show{font-size:13px;line-height:18px;font-weight:600;color:' + TEXT + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
             '.sr-np-icon{-webkit-appearance:none;appearance:none;background:none;border:0;margin:0;padding:8px;color:' + TEXT + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none;font-size:26px;line-height:1}',
             '.sr-np-icon svg{width:1em;height:1em;display:block}',
-            '.sr-np-icon:active{opacity:.6}',
             '.sr-np-art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:18px 0}',
             '.sr-np-cover{width:100%;max-width:min(100%,52vh);aspect-ratio:1;object-fit:cover;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.5);background:' + TRACK + '}',
             '.sr-np-meta{display:flex;align-items:center;gap:12px;flex:none}',
@@ -477,8 +486,7 @@ enum FavoritesScript {
             '.sr-np-times{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;line-height:16px;color:' + MUTED + ';font-variant-numeric:tabular-nums}',
             '.sr-np-controls{flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px}',
             '.sr-np-controls .sr-np-icon{font-size:36px;color:#fff}',
-            '.sr-np-play{-webkit-appearance:none;appearance:none;width:72px;height:72px;border-radius:9999px;border:0;padding:0;margin:0;background:#fff;color:' + BG + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}',
-            '.sr-np-play:active{transform:scale(.92)}',
+            '.sr-np-play{-webkit-appearance:none;appearance:none;width:72px;height:72px;border-radius:9999px;border:0;padding:0;margin:0;background:#fff;color:' + BG + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}',
             '.sr-np-play svg{width:34px;height:34px;display:block}',
             '.sr-np-extras{flex:none;display:flex;justify-content:space-between;padding-top:8px}',
             '.sr-np-extras .sr-np-icon{font-size:24px}',
@@ -619,6 +627,7 @@ enum FavoritesScript {
             else favorites = favorites.concat([fav]);
             native({ op: 'toggle', favorite: fav });
             if (!quiet) {
+              if (!existing) popUntil = Date.now() + 800;
               announce(existing ? 'Removed from Likes' : 'Added to Likes');
             }
             schedule();
@@ -1114,9 +1123,20 @@ enum FavoritesScript {
             b.type = 'button';
             return b;
           }
+          // Set right after a tap that likes a song, so only that change makes the heart pop
+          // (not page loads or re-renders).
+          var popUntil = 0;
           function setHeart(b, on, label) {
             var v = on ? 'true' : 'false';
-            if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
+            var was = b.getAttribute('aria-pressed');
+            if (was !== v) {
+              b.setAttribute('aria-pressed', v);
+              if (on && was === 'false' && Date.now() < popUntil) {
+                b.classList.remove('sr-pop');
+                void b.offsetWidth; // restart the animation
+                b.classList.add('sr-pop');
+              }
+            }
             var l = (on ? 'Unlike ' : 'Like ') + label;
             if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l);
           }

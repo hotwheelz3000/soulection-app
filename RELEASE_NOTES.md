@@ -25,6 +25,14 @@
 - **Messages** are a little easier to read.
 - **Cleanup:** old code removed; Likes, Sleep timer and Help share one panel, so all three close with the same smooth pull-down.
 
+**Polish**
+- **Buttons feel the same when pressed:** they all shrink slightly under your finger (before, some dimmed and the play button shrank a lot).
+- **Easier to hit:** hearts, ⋯ and the big player's small icons have bigger invisible tap areas. They look the same.
+- **Covers keep their edge:** a faint outline stops dark artwork blending into the black background.
+- **Heart pops in** when you like a song.
+- **Neater text** in Welcome and Help: titles split evenly across lines, and no single word left alone on the last line.
+- With iOS **Reduce Motion** on, the press and heart animations are off.
+
 ## Soulection Radio 4.0
 
 - **Continue listening:** in Likes (History tab), the shows you were in the middle of. Tap one to pick it back up where you were.
