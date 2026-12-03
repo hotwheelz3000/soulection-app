@@ -3129,7 +3129,9 @@ enum FavoritesScript {
           // the welcome player's height to its full height, while the welcome words fade out
           // and the song's info fades in.
           function handOver(hello, live) {
-            if (reduceMotion) { try { hello.remove(); } catch (e) {} return; }
+            // The resume card already shows this song, laid out like the live card: swap them
+            // in one frame, so the player stays put instead of emptying and filling back in.
+            if (reduceMotion || /\bsr-last\b/.test(hello.className)) { try { hello.remove(); } catch (e) {} return; }
             var d = Math.max(0, live.getBoundingClientRect().height - hello.getBoundingClientRect().height);
             var ease = 'cubic-bezier(.2,.8,.2,1)';
             hello.style.zIndex = '31';
@@ -3140,12 +3142,12 @@ enum FavoritesScript {
             var clip = function (top) { var v = 'inset(' + top + 'px 0 0 0 round 9px)'; live.style.clipPath = v; live.style.webkitClipPath = v; };
             clip(d);
             void live.offsetHeight;
-            // One step at a time: the welcome words fade out, the card grows, then the show's
-            // info fades in (the two sets of words never overlap).
-            live.style.transition = 'clip-path .26s ' + ease + ' .07s,-webkit-clip-path .26s ' + ease + ' .07s';
+            // The card grows while the welcome words cross-fade into the show's info, at the
+            // same time, so the card is never empty in between.
+            live.style.transition = 'clip-path .26s ' + ease + ',-webkit-clip-path .26s ' + ease;
             clip(0);
-            parts.forEach(function (c) { c.style.transition = 'opacity .18s ease .21s'; c.style.opacity = '1'; });
-            [].slice.call(hello.children).forEach(function (c) { c.style.transition = 'opacity .1s ease'; c.style.opacity = '0'; });
+            parts.forEach(function (c) { c.style.transition = 'opacity .16s ease .04s'; c.style.opacity = '1'; });
+            [].slice.call(hello.children).forEach(function (c) { c.style.transition = 'opacity .16s ease'; c.style.opacity = '0'; });
             hello.style.transition = 'border-color .3s ease';
             hello.style.borderColor = 'transparent';
             setTimeout(function () {
@@ -3153,7 +3155,7 @@ enum FavoritesScript {
               live.style.transition = '';
               live.style.clipPath = ''; live.style.webkitClipPath = '';
               parts.forEach(function (c) { c.style.transition = ''; c.style.opacity = ''; });
-            }, 430);
+            }, 320);
           }
 
           // ---------------------------------------------------------------------------
@@ -5302,8 +5304,10 @@ enum FavoritesScript {
 
           window.addEventListener('soulection-nowplaying', function (e) {
             if (e.detail && e.detail.paused === false) { lastPlayingAt = Date.now(); if (starting) endStarting(); }
-            if (readyCard && e.detail && e.detail.paused === false) hideReadyCard();
+            // The live card first: it takes the welcome / resume card's place in one step (see
+            // handOver). Only if it isn't needed (the site's own player shows) does the card fade.
             renderLiveCard();
+            if (readyCard && e.detail && e.detail.paused === false) hideReadyCard();
             followPlayback(e.detail);
             followListening(e.detail);
             followSleep(e.detail);
