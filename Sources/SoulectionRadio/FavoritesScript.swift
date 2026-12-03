@@ -567,8 +567,20 @@ enum FavoritesScript {
           var tape = null;
           var renderPending = false;
 
-          function np() { return window.__soulectionNowPlaying || null; }
-          function npState() { var n = np(); return n ? n.state() : null; }
+          // The player's state is read dozens of times in one pass (every heart, row and
+          // player part asks), and each read goes over the whole tracklist. So one pass reads
+          // it once: the answer is kept until the pass ends, or until anything is asked of the
+          // player (np() is how every seek, play, pause or switch starts).
+          var stateCache = null;
+          function np() { stateCache = null; return window.__soulectionNowPlaying || null; }
+          function npState() {
+            if (stateCache) return stateCache.v;
+            var n = window.__soulectionNowPlaying;
+            var v = n && n.state ? n.state() : null;
+            var c = stateCache = { v: v };
+            Promise.resolve().then(function () { if (stateCache === c) stateCache = null; });
+            return v;
+          }
           function native(msg) {
             try { window.webkit.messageHandlers.soulectionFavorites.postMessage(msg); } catch (e) {}
           }

@@ -42,16 +42,16 @@ final class NewShows: NSObject, UNUserNotificationCenterDelegate {
             let box = TaskBox(task: task)
             MainActor.assumeIsolated {
                 NewShows.shared.schedule() // keep the checks going
-                box.task.expirationHandler = { box.task.setTaskCompleted(success: false) }
-                NewShows.shared.check(how: "background") { box.task.setTaskCompleted(success: true) }
+                box.task.expirationHandler = { box.finish(success: false) }
+                NewShows.shared.check(how: "background", throttle: false) { box.finish(success: true) }
             }
         }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.chargingTaskID, using: .main) { task in
             let box = TaskBox(task: task)
             MainActor.assumeIsolated {
                 NewShows.shared.schedule()
-                box.task.expirationHandler = { box.task.setTaskCompleted(success: false) }
-                NewShows.shared.check(how: "charging") { box.task.setTaskCompleted(success: true) }
+                box.task.expirationHandler = { box.finish(success: false) }
+                NewShows.shared.check(how: "charging", throttle: false) { box.finish(success: true) }
             }
         }
         let center = NotificationCenter.default
@@ -63,9 +63,11 @@ final class NewShows: NSObject, UNUserNotificationCenterDelegate {
         }
         // While music plays (also with the screen off) the app stays awake: check every 30
         // minutes then too. When the app is asleep this timer simply doesn't run.
-        Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { _ in
             MainActor.assumeIsolated { NewShows.shared.check(how: "while playing") }
         }
+        // A minute of leeway lets iOS bundle this wake-up with others (easier on the battery).
+        timer.tolerance = 60
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { NewShows.shared.check(how: "opening the app") }
         }
@@ -99,10 +101,20 @@ final class NewShows: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Checking
 
+    /// When the last check reached the site. Opening and leaving the app (and the timer while
+    /// music plays) skip a check if one got through less than 10 minutes ago: the home page is
+    /// a big download to repeat every time you switch apps. iOS's background checks always run.
+    private var lastReached: Date?
+    private static let minGap: TimeInterval = 10 * 60
+
     /// Looks for a newer show. The first check only remembers the newest show (no
     /// notification for shows that were already out when the app was installed).
-    func check(how: String, completion: (@MainActor () -> Void)? = nil) {
+    func check(how: String, throttle: Bool = true, completion: (@MainActor () -> Void)? = nil) {
         guard !checking else { completion?(); return }
+        if throttle, let last = lastReached, Date().timeIntervalSince(last) < Self.minGap {
+            completion?()
+            return
+        }
         checking = true
         Task { @MainActor in
             defer {
@@ -115,6 +127,7 @@ final class NewShows: NSObject, UNUserNotificationCenterDelegate {
                   let html = String(data: data, encoding: .utf8),
                   let newest = Self.newest(in: html)
             else { return }
+            lastReached = Date()
             let defaults = UserDefaults.standard
             let last = defaults.integer(forKey: Self.lastNumberKey)
             defaults.set(max(last, newest.number), forKey: Self.lastNumberKey)
@@ -197,7 +210,20 @@ final class NewShows: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
-/// Lets the background task cross into the main-actor code that finishes it.
-private struct TaskBox: @unchecked Sendable {
+/// Lets the background task cross into the main-actor code that finishes it, and makes
+/// sure it's marked finished only once (the check can end after iOS already ran out the time).
+private final class TaskBox: @unchecked Sendable {
     let task: BGTask
+    private let lock = NSLock()
+    private var done = false
+
+    init(task: BGTask) { self.task = task }
+
+    func finish(success: Bool) {
+        lock.lock()
+        let first = !done
+        done = true
+        lock.unlock()
+        if first { task.setTaskCompleted(success: success) }
+    }
 }
