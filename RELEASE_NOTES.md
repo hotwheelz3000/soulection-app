@@ -1,3 +1,17 @@
+## Soulection Radio 5.2
+
+**Feel**
+- **Springier buttons:** a press shrinks quickly under your finger, then springs back with a tiny bounce. Even a very quick tap shows it.
+- **Heart pop fixed:** liking a song plays a short pop again (it had been playing the song menu's bubble animation by mistake).
+- **Same titles everywhere:** Sleep timer and Help ("How it works") now use the same title style as Likes, instead of small spaced-out capitals.
+
+**Reduce Motion**
+- With Reduce Motion on, buttons dim when pressed instead of shrinking, and the dice and Mixtape buttons dim while they load (they used to sit still with no sign anything was happening).
+
+**iPad**
+- Likes, Sleep timer and Help sit in the middle at a phone-like width instead of stretching across the whole screen.
+- The big player keeps its cover and controls in a centered column, so Back and Next aren't out at the screen edges.
+
 ## Soulection Radio 5.1
 
 **Accessibility**

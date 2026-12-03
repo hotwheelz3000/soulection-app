@@ -33,7 +33,7 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 - **The playing song is marked** in a show's tracklist with small moving bars.
 - **Smooth switches between shows:** with the app open, the volume dips at the end of a song and comes back up on the next one.
 - **Phone calls:** the music pauses for a call and comes back after.
-- **Works on iPad.**
+- **Works on iPad:** panels and the big player stay at a comfortable width in the middle of the screen.
 
 **Likes and History**
 - **Heart any song** in a tracklist or either player. Likes are kept in the app.
@@ -62,7 +62,7 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 
 **Accessibility**
 - The app's own screens aim for **WCAG 2.2 AA**: 4.5:1 contrast, VoiceOver labels, a tap alternative for every swipe, and full keyboard use (Escape closes panels).
-- **Reduce Motion** turns off the app's animations. VoiceOver announces song changes and messages.
+- **Reduce Motion** turns off the app's movement: buttons dim instead of shrinking when pressed, and loading shows as a dimmed button instead of a spin. VoiceOver announces song changes and messages.
 - **Voice Control:** the app's controls are named by the words on screen, and closing a panel puts focus back on the button that opened it.
 
 ## Known limits

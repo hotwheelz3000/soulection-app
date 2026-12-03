@@ -190,17 +190,31 @@ enum FavoritesScript {
             // Polish: one press feel for every button (a slight shrink), bigger invisible tap
             // areas, a faint edge on covers so dark art doesn't melt into the background, a
             // heart that pops in when you like a song, and tidier line breaks.
-            '.sr-x,.sr-more,.sr-np-more,.sr-heart,.sr-np-icon,.sr-np-act,.sr-np-play,.sr-welcome-go{transition:transform .12s ease-out,color .15s ease}',
-            '.sr-x:active,.sr-more:active,.sr-heart:active,.sr-np-icon:active,.sr-np-act:active,.sr-np-play:active,.sr-welcome-go:active{transform:scale(.96)}',
+            // Press: shrinks quickly under the finger, then springs back with a tiny bounce. The
+            // sr-down class (see pressFeel) holds the press at least 90 ms so quick taps show too.
+            '.sr-x,.sr-more,.sr-np-more,.sr-heart,.sr-np-icon,.sr-np-act,.sr-np-play,.sr-welcome-go{transition:transform .42s cubic-bezier(.34,1.56,.64,1),color .15s cubic-bezier(.2,0,0,1),opacity .15s cubic-bezier(.2,0,0,1)}',
+            '.sr-x:active,.sr-more:active,.sr-heart:active,.sr-np-icon:active,.sr-np-act:active,.sr-np-play:active,.sr-welcome-go:active,' +
+              '.sr-x.sr-down,.sr-more.sr-down,.sr-np-more.sr-down,.sr-heart.sr-down,.sr-np-icon.sr-down,.sr-np-act.sr-down,.sr-np-play.sr-down,.sr-welcome-go.sr-down' +
+              '{transform:scale(.94);transition:transform .08s cubic-bezier(.2,0,0,1),color .15s cubic-bezier(.2,0,0,1),opacity .08s cubic-bezier(.2,0,0,1)}',
             '.sr-more,.sr-heart,.sr-np-icon{position:relative}',
             '.sr-more::before,.sr-heart::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}',
             '.sr-np-icon::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}',
             '.sr-ready-img,.sr-np-songs-head img,.sr-continue-item img,.sr-np-cover,.sr-item-main img,.sr-mo-img{outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}',
-            '@keyframes sr-pop{from{transform:scale(.25);opacity:0;filter:blur(4px)}to{transform:none;opacity:1;filter:none}}',
-            '.sr-heart.sr-pop svg{animation:sr-pop .3s ease-out}',
+            // Its own name: the song menu's "sr-pop" (further down) used to replace this one, so
+            // the heart played the menu's squashed bubble animation.
+            '@keyframes sr-heart-pop{0%{transform:scale(.7)}55%{transform:scale(1.18)}100%{transform:none}}',
+            '.sr-heart.sr-pop svg{animation:sr-heart-pop .32s cubic-bezier(.2,0,0,1)}',
             '.sr-help-title{text-wrap:balance}',
             '.sr-help-desc,.sr-welcome-sub{text-wrap:pretty}',
             '@media (prefers-reduced-motion: reduce){[class*="sr-"],[class*="sr-"] *,[class*="sr-"]::after{animation:none !important;transition:none !important}}',
+            // Reduce Motion: no movement, but a press still answers (it dims instead of shrinking)
+            // and the dice and Mixtape still show they're loading (dimmed instead of spinning).
+            '@media (prefers-reduced-motion: reduce){' +
+              '.sr-x:active,.sr-more:active,.sr-heart:active,.sr-np-icon:active,.sr-np-act:active,.sr-np-play:active,.sr-welcome-go:active,' +
+              '.sr-x.sr-down,.sr-more.sr-down,.sr-np-more.sr-down,.sr-heart.sr-down,.sr-np-icon.sr-down,.sr-np-act.sr-down,.sr-np-play.sr-down,.sr-welcome-go.sr-down' +
+              '{transform:none !important;opacity:.55}' +
+              '.sr-dice-top[aria-busy="true"] svg,.sr-tape-top[aria-busy="true"] svg{opacity:.45}' +
+            '}',
             // Raise the site's own text greys too (Tailwind classes on radio.soulection.com).
             'html body{color:' + TEXT + '}',
             'html body .text-gray-400{color:rgb(140, 140, 140)}',
@@ -234,7 +248,6 @@ enum FavoritesScript {
             'html.sr-lock .sr-appbar{visibility:hidden}',
             '.sr-heart-top{font-size:23px;padding:8px;margin:0 -4px 0 4px;flex:none;align-self:center}',
             '.sr-dice-top{font-size:23px;padding:8px;margin:0 -4px 0 0;flex:none;align-self:center}',
-            '.sr-dice-top[aria-busy="true"] svg{animation:sr-spin .8s linear infinite}',
             '@keyframes sr-spin{to{transform:rotate(360deg)}}',
             '.sr-dice-top[aria-busy="true"] svg{animation:sr-spin .7s linear infinite}',
             // The song playing in a show's tracklist: a light background and moving bars.
@@ -436,7 +449,8 @@ enum FavoritesScript {
             '.sr-moon-top[aria-pressed="true"] .sr-z3{animation-delay:.6s}',
             '@keyframes sr-zz{0%,100%{opacity:.4}45%{opacity:1}}',
             '.sr-sleep .sr-sheet{min-height:0}',
-            '.sr-sleep-title{font-size:13px;line-height:18px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:' + MUTED + ';margin:0}',
+            // Same title style as Likes' "History | Likes" (it used to be small spaced-out capitals).
+            '.sr-sleep-title{font-size:18px;line-height:24px;font-weight:600;color:' + TEXT + ';margin:0}',
             '.sr-sleep-status{font-size:12px;line-height:16px;color:' + MUTED + ';margin-top:3px}',
             '.sr-sleep-now{display:flex;align-items:center;justify-content:space-between;gap:12px}',
             '.sr-sleep-plus{-webkit-appearance:none;appearance:none;flex:none;margin:6px 0 0;padding:8px 14px;border:1px solid ' + BORDER + ';border-radius:9999px;background:none;color:' + TEXT + ';font-family:' + FONT + ';font-size:14px;line-height:18px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}',
@@ -501,6 +515,12 @@ enum FavoritesScript {
             '.sr-backdrop{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.5);opacity:0;transition:opacity .2s ease;-webkit-tap-highlight-color:transparent}',
             '.sr-sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;display:flex;flex-direction:column;min-height:55vh;max-height:85vh;background:' + BG + ';border:1px solid ' + BORDER + ';border-bottom:0;border-radius:9px 9px 0 0;box-shadow:' + SHADOW + ';font-family:' + FONT + ';font-size:12px;line-height:18px;font-weight:400;color:' + TEXT + ';transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}',
             '.sr-backdrop[hidden],.sr-sheet[hidden]{display:none}',
+            // iPad and other wide screens: Likes, Sleep timer and Help sit centred at a phone-like
+            // width (full width made very long lines).
+            '@media (min-width:700px){.sr-sheet{left:50%;right:auto;width:600px;margin-left:-300px}}',
+            // ...and the big player keeps its art and controls in a centred column instead of
+            // pushing Back and Next out to the screen edges.
+            '@media (min-width:700px){.sr-np-inner{max-width:560px;margin:0 auto}}',
             '.sr-open .sr-backdrop{opacity:1}',
             '.sr-open .sr-sheet{transform:none}',
             '.sr-sheet-head{padding:5px 12px 12px;flex:none;-webkit-user-select:none;user-select:none}',
@@ -619,6 +639,37 @@ enum FavoritesScript {
             if (s < 604800) return Math.floor(s / 86400) + 'd ago';
             return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
           }
+          // Press feel: the pressed look (sr-down) goes on at touch-down and stays at least 90 ms,
+          // so a quick tap still shows the shrink and spring back. Enter and Space show it too.
+          (function pressFeel() {
+            var SEL = '.sr-x,.sr-more,.sr-np-more,.sr-heart,.sr-np-icon,.sr-np-act,.sr-np-play,.sr-welcome-go';
+            var MIN = 90;
+            function press(b) {
+              var since = Date.now();
+              b.classList.add('sr-down');
+              return function () {
+                setTimeout(function () { b.classList.remove('sr-down'); }, Math.max(0, MIN - (Date.now() - since)));
+              };
+            }
+            document.addEventListener('pointerdown', function (e) {
+              var b = e.target && e.target.closest && e.target.closest(SEL);
+              if (!b) return;
+              var release = press(b);
+              function up() {
+                document.removeEventListener('pointerup', up, true);
+                document.removeEventListener('pointercancel', up, true);
+                release();
+              }
+              document.addEventListener('pointerup', up, true);
+              document.addEventListener('pointercancel', up, true);
+            }, { capture: true, passive: true });
+            document.addEventListener('keydown', function (e) {
+              if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+              var b = e.target && e.target.closest && e.target.closest(SEL);
+              if (b) press(b)();
+            }, true);
+          })();
+
           function el(tag, cls, html) {
             var e = document.createElement(tag);
             if (cls) e.className = cls;
