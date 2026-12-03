@@ -213,8 +213,10 @@ struct WebView: UIViewRepresentable {
               for (var i = 0; i < stack.length; i++) {
                 var bar = fixedAncestor(stack[i]);
                 if (!bar) continue;
-                // The app's own Favorites tab and sheet size themselves.
-                if (bar.closest('.sr-fav-root, .sr-note')) continue;
+                // The app's own Favorites tab and sheet size themselves, and so do its mini
+                // players (the welcome / resume card and its live card): they're drawn at full
+                // size from the first frame, instead of growing when this runs a moment later.
+                if (bar.closest('.sr-fav-root, .sr-note, .sr-ready')) continue;
                 var r = bar.getBoundingClientRect();
                 if (r.bottom < h - 2 || r.height > h / 2) continue;
                 enlargeTimes(bar);

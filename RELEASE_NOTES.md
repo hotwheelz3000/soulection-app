@@ -1,3 +1,7 @@
+## Soulection Radio 5.2.2
+
+- **The player really stays put now.** When music started from the resume card, the playing player came up a little shorter and then grew taller a moment later (and its times got bigger), so it jumped. It's now the full size from the first frame, and the resume card stays on top until the new one's cover has loaded, so there's no empty square either.
+
 ## Soulection Radio 5.2.1
 
 - **The player stays put when music starts.** Tapping play on the "pick up where you left off" card used to empty the player for a moment and fill it back in. Now the card turns into the playing player in one step. Starting from the welcome card, its words cross-fade into the show's info, with no empty moment in between.

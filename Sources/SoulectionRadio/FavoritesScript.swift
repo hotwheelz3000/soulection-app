@@ -274,8 +274,12 @@ enum FavoritesScript {
             '.sr-ready-show{font-size:9px;line-height:12px;color:' + MUTED + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
             '.sr-ready-line{font-size:12px;line-height:18px;min-width:0;overflow:hidden}',
             '.sr-ready-song{font-weight:600}',
-            '.sr-ready-times{display:flex;justify-content:space-between;font-size:9px;line-height:12px;color:' + MUTED + '}',
+            '.sr-ready-times{display:flex;justify-content:space-between;font-size:10.8px;line-height:12px;color:' + MUTED + '}',
             '.sr-ready-play{flex:none;padding:8px;border-radius:9999px}',
+            // The room for the rounded screen corners (half the home-bar inset) and the larger
+            // times are built in, the same as the WebView gives the site's own mini player, so
+            // these cards never change size once they're up.
+            '.sr-ready{padding-bottom:calc(12px + env(safe-area-inset-bottom) / 2)}',
             '.sr-ready-row .sr-heart-mini{margin-right:-10px}',
             // While a show is starting, the Soulection logo spins in the play button's place
             // (just the logo: no circle around it). With Reduce Motion it stays still.
@@ -3131,7 +3135,20 @@ enum FavoritesScript {
           function handOver(hello, live) {
             // The resume card already shows this song, laid out like the live card: swap them
             // in one frame, so the player stays put instead of emptying and filling back in.
-            if (reduceMotion || /\bsr-last\b/.test(hello.className)) { try { hello.remove(); } catch (e) {} return; }
+            if (reduceMotion || /\bsr-last\b/.test(hello.className)) {
+              // ...once the live card's cover has loaded (otherwise it shows an empty square
+              // for a frame or two). The resume card stays on top until then (at most 0.6 s).
+              hello.style.zIndex = '31';
+              hello.style.pointerEvents = 'none';
+              var img = live.querySelector('.sr-ready-img');
+              var gone = false;
+              var drop = function () { if (gone) return; gone = true; try { hello.remove(); } catch (e) {} };
+              if (!img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0)) { drop(); return; }
+              img.addEventListener('load', function () { requestAnimationFrame(drop); }, { once: true });
+              img.addEventListener('error', drop, { once: true });
+              setTimeout(drop, 600);
+              return;
+            }
             var d = Math.max(0, live.getBoundingClientRect().height - hello.getBoundingClientRect().height);
             var ease = 'cubic-bezier(.2,.8,.2,1)';
             hello.style.zIndex = '31';
@@ -3209,7 +3226,9 @@ enum FavoritesScript {
               addSkipButtons(liveCard);
               addGrab(liveCard);
               document.body.appendChild(liveCard);
-              if (hello) handOver(hello, liveCard);
+              // After this pass has filled in the card's song and cover (below), still before
+              // the next frame is drawn.
+              if (hello) { var newCard = liveCard; Promise.resolve().then(function () { handOver(hello, newCard); }); }
             }
             var shown = oursOn && directShown ? directShown : null;
             var t = currentTrack();
