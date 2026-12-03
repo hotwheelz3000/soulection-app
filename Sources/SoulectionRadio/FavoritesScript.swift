@@ -685,14 +685,32 @@ enum FavoritesScript {
             for (var i = dialogs.length - 1; i >= 0; i--) {
               if (dialogs[i].panel !== panel) continue;
               var d = dialogs.splice(i, 1)[0];
-              if (!quiet && usingKeyboard && d.back && d.back.focus && d.back.isConnected) {
-                try { d.back.focus({ preventScroll: true }); } catch (e) {}
+              if (quiet) continue;
+              // Focus goes back to what opened the panel: always with a keyboard, and after a
+              // tap whenever focus is still inside the closing panel (so VoiceOver isn't left on
+              // a hidden button). A text box isn't refocused after a tap: that would bring up
+              // the keyboard.
+              var inside = panel.contains(document.activeElement);
+              var back = d.back && d.back.focus && d.back.isConnected && d.back !== document.body ? d.back : null;
+              var typing = back && /^(INPUT|TEXTAREA|SELECT)$/.test(back.tagName);
+              if (back && (usingKeyboard || (inside && !typing))) {
+                try { back.focus({ preventScroll: true }); } catch (e) {}
+              } else if (inside && document.activeElement && document.activeElement.blur) {
+                document.activeElement.blur();
               }
             }
           }
           document.addEventListener('keydown', function (e) {
             // A message with buttons (like "Share / Find on Spotify") closes first.
             if (e.key === 'Escape' && note && note.__sticky && note.querySelector('button')) { e.preventDefault(); hideNote(); return; }
+            // The big player's Share / Spotify / Apple Music row closes before the player does.
+            if (e.key === 'Escape' && npMenu) {
+              e.preventDefault();
+              var menuTrigger = npMenu.trigger;
+              closeNpActions();
+              if (menuTrigger) try { menuTrigger.focus({ preventScroll: true }); } catch (err) {}
+              return;
+            }
             if (!dialogs.length) return;
             var top = dialogs[dialogs.length - 1];
             if (e.key === 'Escape') {
@@ -1288,7 +1306,10 @@ enum FavoritesScript {
               });
               over.querySelector('.sr-mo-img').setAttribute('aria-hidden', 'true');
               over.querySelector('.sr-mo-bar').setAttribute('aria-hidden', 'true');
-              keyClickable(over.querySelector('.sr-mo-text'), 'Open player');
+              // Named by what it shows (show and song), after "Open player" that only VoiceOver hears.
+              var moText = over.querySelector('.sr-mo-text');
+              moText.insertBefore(el('span', 'sr-vh', 'Open player, '), moText.firstChild);
+              keyClickable(moText);
               addSkipButtons(over);
               player.appendChild(over);
             }
@@ -1353,8 +1374,6 @@ enum FavoritesScript {
                 textBox.style.height = need + 'px';
               }
             }
-            var openLabel = 'Open player: ' + (song || '') + (artist ? ' by ' + artist : '');
-            if (textBox.getAttribute('aria-label') !== openLabel) textBox.setAttribute('aria-label', openLabel);
 
             // Progress bar
             var dur = st.duration || 0, pos = st.t || 0;
@@ -1880,7 +1899,12 @@ enum FavoritesScript {
               main.appendChild(heart);
               // The song text is the "play" control for keyboards and VoiceOver (the whole row
               // can't be one, since the heart and more buttons sit inside it).
-              keyClickable(main.querySelector('.sr-item-text'), 'Play ' + f.song + (f.artist ? ' by ' + f.artist : '') + (f.id === playingId ? ', playing now' : ''));
+              // Its name is its visible text, with "Play" before it and "playing now" after (only
+              // VoiceOver hears those), so Voice Control can use the words on screen.
+              var itemText = main.querySelector('.sr-item-text');
+              itemText.insertBefore(el('span', 'sr-vh', 'Play '), itemText.firstChild);
+              if (f.id === playingId) itemText.appendChild(el('span', 'sr-vh', ', playing now'));
+              keyClickable(itemText);
               // Tapping the cover opens the song's show instead of playing it.
               var cover = main.querySelector('img');
               cover.removeAttribute('alt'); // it's a button with its own label, not decoration
@@ -3547,7 +3571,10 @@ enum FavoritesScript {
             if (card.querySelector(':scope > .sr-grab')) return;
             var g = el('button', 'sr-grab');
             g.type = 'button';
-            g.setAttribute('aria-label', 'Open player');
+            // Only for touch (a small handle to tap or drag): VoiceOver and keyboards use the
+            // mini player's text, which also opens the player.
+            g.setAttribute('aria-hidden', 'true');
+            g.tabIndex = -1;
             g.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPlayer(); });
             card.appendChild(g);
           }
@@ -3861,7 +3888,9 @@ enum FavoritesScript {
             fp.meta.appendChild(fp.heart);
             root.querySelector('.sr-np-close').addEventListener('click', closePlayer);
             // "Playing from <show>": opens that show's tracklist at the playing song.
-            keyClickable(root.querySelector('.sr-np-from'), 'Open the show that is playing');
+            // Named by its visible text ("Playing from" and the show), then what a tap does.
+            root.querySelector('.sr-np-from').appendChild(el('span', 'sr-vh', ', open the show'));
+            keyClickable(root.querySelector('.sr-np-from'));
             root.querySelector('.sr-np-from').addEventListener('click', function () {
               var f = (playlist && playlist.current) || currentTrack();
               if (!f || !f.episodeURL) {
