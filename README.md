@@ -63,6 +63,7 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 **Accessibility**
 - The app's own screens aim for **WCAG 2.2 AA**: 4.5:1 contrast, VoiceOver labels, a tap alternative for every swipe, and full keyboard use (Escape closes panels).
 - **Reduce Motion** turns off the app's animations. VoiceOver announces song changes and messages.
+- **Voice Control:** the app's controls are named by the words on screen, and closing a panel puts focus back on the button that opened it.
 
 ## Known limits
 
@@ -94,7 +95,7 @@ I'm a beginner developer. I built this by describing what I wanted to Claude Cod
 - **Settings:** `xtool.yml` (name, bundle ID, icon) and `SoulectionRadio-Info.plist` (home screen name, version, background audio, file sharing). Icon: `Resources/AppIcon.png`.
 - **Releases:** the title uses `CFBundleShortVersionString`, and the notes come from `RELEASE_NOTES.md`. Change both for a new version.
 - **Build:** pushes to `main` build automatically, or run `xtool dev build --ipa` locally.
-- **Claude Code skills** in `.claude/skills/`: xtool notes plus review, CI and documentation-audit helpers.
+- **Claude Code skills** in `.claude/skills/`: xtool notes, mock testing (`ios-app-testing`), the release flow, fresh-eyes review, documentation audit, the pre-release check and CI fixes (`prbuddy`).
 
 ## Updates
 
@@ -107,4 +108,5 @@ https://github.com/hotwheelz3000/soulection-app/releases/download/latest/source.
 ## Checks before each build
 
 - **JavaScript check:** `scripts/check-js.py` runs `node --check` on every script held in a Swift multi-line string. A syntax error stops the build and points at the Swift file and line.
+- **Mock tests:** before a change goes out, the injected JavaScript is run in headless Chromium against a mock of the site (playback, likes, playlists, panels, resume) with an axe-core accessibility scan. These run in the Claude Code session, not in the build.
 - **Dependabot:** `.github/dependabot.yml` opens a pull request each week when the build's GitHub Actions have updates. Merge it to update.

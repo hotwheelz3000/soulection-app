@@ -1,185 +1,51 @@
 ---
-name: prbuddy
-description: Monitors PR health by checking CI status and triaging review comments, then fixes issues and implements systematic prevention. Use when CI checks are failing, review comments are unresolved, or the user says "check my PR", "make PR green", "fix PR", "ready to merge", or "handle PR feedback".
+name: "prbuddy"
+description: "Use when a GitHub Actions build or check is failing, a branch/PR isn't green, there are PR or review comments to handle, or dependabot update PRs are piling up in the user's repos: diagnose, fix, prevent repeats."
 ---
 
-<!-- ABOUTME: Main orchestrator skill for PR health management -->
-<!-- ABOUTME: Routes to prbuddy:ci and prbuddy:reviews sub-skills -->
+# prbuddy (builds, PRs and reviews)
 
-# prbuddy
+Adapted from 2389-research/prbuddy, prbuddy-ci and prbuddy-reviews (copied earlier into soulection-app and spelunkr-app), merged into one and fitted to this user's setup. Philosophy: fix the problem AND stop that kind of problem coming back.
 
-## Overview
+## Setup notes for this environment
+- Use `env -u GH_TOKEN gh api ...` (REST). GraphQL commands like `gh pr view`/`gh pr checks` may be blocked; use the REST equivalents below.
+- A repo must be attached to the session (add_repo) before its API calls work.
+- iOS app repos build only on pushes to main (and workflow_dispatch). Android repos build every branch.
+- The user mostly merges branches straight to main, not through PRs. The PRs in his repos are usually dependabot ones.
 
-prbuddy helps agents monitor PR health by checking CI status and triaging review comments. It fixes immediate issues and implements systematic prevention measures.
-
-**Philosophy:** "Fix the acute issue AND prevent the class of error from recurring."
-
-**Sub-skills:**
-- `prbuddy:ci` - CI/workflow monitoring, failure diagnosis, fix + prevent
-- `prbuddy:reviews` - Review comment triage, fix critical, create issues for nitpicks
-
-## Prerequisites
-
-### Required: gh CLI
-
-Verify `gh` is installed and authenticated:
-
+## 1. Check status
 ```bash
-gh auth status
+env -u GH_TOKEN gh api "repos/OWNER/REPO/actions/runs?per_page=5" -q '.workflow_runs[] | "\(.id) \(.head_branch) \(.head_sha[0:7]) \(.status) \(.conclusion)"'
+env -u GH_TOKEN gh api "repos/OWNER/REPO/pulls?state=open" -q '.[] | "#\(.number) \(.user.login) \(.title)"'
 ```
+Check at these moments, not constantly: after a push, before merging, before saying done.
 
-If not authenticated, run `gh auth login`.
+## 2. A build failed
+1. Get the failed log: `env -u GH_TOKEN gh run view RUN_ID -R OWNER/REPO --log-failed | tail -120` (or the jobs/steps API and `::error::` annotations).
+2. Name: which step, the exact error, the root cause, the files involved.
+3. Flaky or real?
+   - Flaky signs: same code passed before; network/timeout/runner errors; Homebrew or download hiccups. Re-run once: `POST repos/OWNER/REPO/actions/runs/RUN_ID/rerun-failed-jobs`. Fails again -> treat as real.
+   - Real signs: error points at changed code, Swift/Kotlin compile errors, missing file or rename leftovers.
+4. Fix the root cause (systematic-debugging rules in app-release-flow: one hypothesis per push, stop after 3 misses).
+5. Prevent: if the same kind of failure could recur (a rename leftover, a missing check), propose one small guard: a lint step, a `node --check`, a grep in the workflow, a template fix. Get the user's OK before adding it; fixes every app needs go into the template only with his OK.
 
-**Required token scopes:**
-- `repo` - Full control of private repositories (for PR operations)
-- `read:org` - Read org membership (for issue creation in org repos)
-- `workflow` - Update GitHub Action workflows (for CI operations)
+## 3. Dependabot / update PRs
+- List them per repo. Read what each bumps (e.g. actions/checkout v5 -> v7) and its release notes for breaking changes.
+- Don't merge on your own. Ask the user. Merging into an app's main starts a build and a new IPA/APK number.
+- If he wants them: do the template first, confirm its build is green, then the apps one at a time, verifying each ("Done means verified").
+- If not: close them, and optionally adjust `.github/dependabot.yml` so they stop piling up (with his OK).
 
-To check scopes: `gh auth status` shows granted scopes.
+## 4. Review comments on a PR
+Read them via `repos/OWNER/REPO/pulls/N/comments` and `.../reviews`. Sort each:
+- Critical (bug, security, broken build): fix now, then reply what changed.
+- Valid but minor: list for the user, batch into the next build.
+- Wrong or a matter of taste: say so plainly with the reason; don't make a change just to please a reviewer (superpowers receiving-code-review).
+Replying or resolving on GitHub posts publicly: ask first.
 
-### Required: gh-pr-review Extension
-
-This extension is required for review comment handling:
-
-```bash
-gh extension install agynio/gh-pr-review
+## 5. Report
 ```
-
-Verify installation:
-
-```bash
-gh pr-review --help
+REPO: build <green/red> (run <id>)
+Fixed: <what> (cause: <why>)
+Prevention: <guard added / proposed>
+PRs: <n> open -> <merged/closed/waiting on you>
 ```
-
-### Optional: PAL MCP Server
-
-The `prbuddy:ci` and `prbuddy:reviews` sub-skills can consult the team's PAL MCP server (`mcp__pal__chat`) for expert opinion on complex CI failures and review comment analysis. If PAL is unavailable, both sub-skills fall back to direct log analysis and code inspection without it.
-
-## When This Skill Applies
-
-- "check my PR" / "PR status"
-- "make this PR green"
-- "fix my PR"
-- "ready to merge"
-- "handle PR feedback"
-- "what's blocking my PR"
-
-## Workflow
-
-### Step 1: Detect PR
-
-```bash
-gh pr view --json number,title,body,url,headRefName,closingIssuesReferences
-```
-
-If no PR found for current branch, ask user:
-- Create a PR: `gh pr create`
-- Specify PR number: `/prbuddy 123`
-- Specify PR URL
-
-### Step 2: Check CI Status
-
-```bash
-gh pr checks --json name,state,bucket,link
-```
-
-**If any checks failed:** Route to `prbuddy:ci`
-
-**If checks pending:** Report status and suggest checkpoint timing:
-- "CI is still running. Check again before requesting review or declaring done."
-
-**If all checks passed:** Continue to reviews
-
-### Step 3: Check Review Comments
-
-Route to `prbuddy:reviews`
-
-### Step 4: Report Summary
-
-```
-PR #42 Health Check Complete
-
-CI: ✓ All checks passing
-Reviews:
-  - 2 critical comments fixed (with prevention)
-  - 3 issues created from nitpicks
-
-Ready for: [next action - request review / merge / etc.]
-```
-
-## Routing Logic
-
-### Keywords → Sub-Skill
-
-**prbuddy:ci:**
-- "CI failing", "workflow failed", "checks red"
-- "build broken", "tests failing"
-- "check CI status", "rerun workflows"
-
-**prbuddy:reviews:**
-- "review comments", "address feedback"
-- "reviewer asked", "changes requested"
-- "handle comments", "triage reviews"
-
-**prbuddy (full orchestrator):**
-- "check my PR", "PR health", "make PR green"
-- "fix PR", "ready to merge"
-- Ambiguous requests
-
-### Routing Process
-
-1. Analyze request for keywords
-2. If clearly CI-related → `prbuddy:ci`
-3. If clearly reviews-related → `prbuddy:reviews`
-4. Otherwise → Run full orchestrator (CI then reviews)
-
-## Error Handling
-
-### No PR Found
-
-```
-No PR found for current branch 'feature-xyz'.
-
-Options:
-1. Create a PR: gh pr create
-2. Specify PR number: /prbuddy 123
-3. Specify PR URL: /prbuddy https://github.com/owner/repo/pull/123
-```
-
-### gh-pr-review Extension Missing
-
-```
-The gh-pr-review extension is required for review comment handling.
-
-Install it:
-  gh extension install agynio/gh-pr-review
-
-Then retry: /prbuddy:reviews
-```
-
-### gh Not Authenticated
-
-```
-GitHub CLI is not authenticated.
-
-Run: gh auth login
-
-Then retry: /prbuddy
-```
-
-### Fork-Based PRs
-
-This skill assumes write access to the PR branch. For fork-based PRs:
-- You may not have push access to the source branch
-- Protected branch rules may prevent direct pushes
-- Consider creating a fix branch and opening a separate PR
-
-**Workaround:** Ask the user to push changes manually or grant write access.
-
-### Dry-Run Mode
-
-To preview changes without committing, tell the agent:
-- "Show me what you would fix, but don't commit"
-- "Dry-run mode" or "preview only"
-
-The agent will analyze and report proposed fixes without making changes.

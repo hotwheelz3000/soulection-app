@@ -1,3 +1,20 @@
+## Soulection Radio 5.1
+
+**Accessibility**
+- **Voice Control and VoiceOver:** the mini player, the songs in Likes and History, and "Playing from" in the big player are now named by the words you see on screen, so you can say what you see to tap them.
+- **Focus comes back:** closing Likes, the sleep timer, Help or the big player puts VoiceOver (and the keyboard) back on the button that opened it, instead of leaving it on a hidden panel.
+- **Escape with a keyboard** closes the big player's Share / Spotify / Apple Music row first, not the whole player.
+- The mini player's small grab handle is skipped by VoiceOver (the player's text already opens the big player), so there's one stop instead of two.
+
+**Battery and data**
+- **Lighter while playing:** the app works out what's playing once per update instead of dozens of times, so it does less work every second.
+- **Fewer repeat downloads for new-show alerts:** opening and leaving the app checks for new shows at most once every 10 minutes (iOS's own background checks still run every time).
+- **Background checks finish cleanly** even when iOS runs out their time.
+
+**Behind the scenes**
+- Every build is now checked against a mock of the site first: playing, likes, Likes/History playlists (also across shows), the big player, dice, Mixtape, sleep timer, Help, back/forward and picking up where you left off, plus an accessibility scan of each panel.
+- Updated the Claude Code skills in the repo.
+
 ## Soulection Radio 5.0
 
 **New**

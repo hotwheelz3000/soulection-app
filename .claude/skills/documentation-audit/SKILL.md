@@ -1,104 +1,44 @@
 ---
-name: documentation-audit
-description: This skill should be used when verifying documentation claims against codebase reality. Triggers on "audit docs", "verify documentation", "check docs", "docs accurate", "documentation drift", "before release", "after refactor", "docs don't match". Uses two-pass extraction with pattern expansion for comprehensive detection.
-context: fork
-agent: general-purpose
+name: "documentation-audit"
+description: "Use to check that the user's README, RELEASE_NOTES, Help screens, in-app text and addon manifests match what the code actually does; before a release, after a refactor, or when asked to audit or clean up docs."
 ---
 
-<!-- ABOUTME: Documentation audit skill for verifying claims against codebase -->
-<!-- ABOUTME: Uses two-pass extraction with pattern expansion for comprehensive detection -->
+# Documentation audit
 
-# Documentation Audit
+Adapted from 2389-research/documentation-audit (copied earlier into soulection-app, gif-maker-app, spelunkr-app). Principle: missing a wrong claim is worse than double-checking a right one.
 
-Systematically verify claims in documentation against the actual codebase using a two-pass approach.
+## What to audit
+User-facing text only: README.md, RELEASE_NOTES.md, in-app Help/About screens, Localizable.strings, settings labels, addon manifest descriptions, site copy. Skip plans and old audit notes.
 
-## Overview
+## Pass 1: check each claim
+List every factual claim, then verify it in the code:
+| Claim type | Example | Check |
+|---|---|---|
+| Feature | "Tap Paste to insert the clipboard" | Code does it, button exists, label matches |
+| Setting / default | "Defaults to 15 fps" | Default value in code |
+| Version / name | "Version 2.0", IPA name | Info.plist / build.gradle / workflow naming |
+| Link | download link, repo link | Points to the right repo/release, direct .ipa/.apk where expected |
+| Requirement | "iOS 17+", "needs JIT" | Package.swift platforms, minSdk, real need |
+| File / script | "run scripts/build.sh" | File exists and still works |
+| Timing / behavior | "checks every 6 hours" | cron / timers in code |
 
-**Core principle:** Low recall is worse than false positives—missed claims stay invisible.
+Mark each TRUE, FALSE, or NEEDS PHONE CHECK (behavior only visible on device).
 
-**Two-pass process:**
-1. **Pass 1:** Extract and verify claims directly from docs
-2. **Pass 2A:** Expand patterns from false claims to find similar issues
-3. **Pass 2B:** Compare codebase inventory vs documented items (gap detection)
+## Pass 2: look for the same mistake elsewhere
+For each FALSE claim, search for the pattern across all docs (old version numbers, removed features, old repo name my-ios-app, release-page links, old fps/size limits). Then go the other way: list the app's real features/settings and flag any the docs don't mention.
 
-## Quick Start
-
-1. Identify target docs (user-facing only, skip `plans/`, `audits/`)
-2. Note current git commit for report header
-3. Run Pass 1 extraction using parallel agents (one per doc)
-4. Analyze false claims for patterns
-5. Run Pass 2 expansion searches
-6. Generate `docs/audits/AUDIT_REPORT_YYYY-MM-DD.md`
-
-## Claim Types
-
-| Type | Example | Verification |
-|------|---------|--------------|
-| `file_ref` | `scripts/foo.py` | File exists? |
-| `config_default` | "defaults to 'AI Radio'" | Check schema/code |
-| `env_var` | `STATION_NAME` | In .env.example + code? |
-| `cli_command` | `--normalize` flag | Script supports it? |
-| `behavior` | "runs every 2 minutes" | Check timers/code |
-
-**Verification confidence:**
-- **Tier 1 (auto):** file_ref, config_default, env_var, cli_command
-- **Tier 2 (semi-auto):** symbol_ref, version_req
-- **Tier 3 (human review):** behavior, constraint
-
-## Pass 2 Pattern Expansion
-
-After Pass 1, analyze false claims and search for similar patterns:
-
+## Report (in chat, not a file, unless asked)
 ```
-Dead script found: diagnose_track_selection.py
-  → Search: all script references → Found 8 more dead scripts
+Docs audit: <repo> @ <short sha>
+Checked N claims: X true, Y false, Z need a phone check
 
-Wrong interval: "every 10 seconds"
-  → Search: "every \d+ (seconds?|minutes?)" → Found 3 more
-
-Wrong service name: ai-radio-break-gen.service
-  → Search: service/timer names → Found naming inconsistencies
+Wrong:
+- README line 12: says <claim>, code does <reality> -> fix: <new text>
+Missing from docs:
+- <feature>
+Check on your phone:
+- <claim>
 ```
 
-**Common patterns to always check:**
-- Dead scripts: `scripts/*.py` references
-- Timer intervals: `every \d+ (seconds?|minutes?)`
-- Service names: `ai-radio-*.service`, `*.timer`
-- Config vars: `RADIO_*` environment variables
-- CLI flags: `--flag` patterns in bash blocks
-
-## Output Format
-
-Generate `docs/audits/AUDIT_REPORT_YYYY-MM-DD.md`:
-
-```markdown
-# Documentation Audit Report
-Generated: YYYY-MM-DD | Commit: abc123
-
-## Executive Summary
-| Metric | Count |
-|--------|-------|
-| Documents scanned | 12 |
-| Claims verified | ~180 |
-| Verified TRUE | ~145 (81%) |
-| **Verified FALSE** | **31 (17%)** |
-
-## False Claims Requiring Fixes
-### CONFIGURATION.md
-| Line | Claim | Reality | Fix |
-|------|-------|---------|-----|
-| 135 | `claude-sonnet-4-5` | Actual: `claude-3-5-sonnet-latest` | Update |
-
-## Pattern Summary
-| Pattern | Count | Root Cause |
-|---------|-------|------------|
-| Dead scripts | 9 | Scripts deleted, docs not updated |
-
-## Human Review Queue
-- [ ] Line 436: behavior claim needs verification
-```
-
-## Detailed References
-
-For execution checklist and anti-patterns: [checklist.md](checklist.md)
-For claim extraction patterns: [extraction-patterns.md](extraction-patterns.md)
+## Fixing
+Explain the planned doc changes and get an OK, then fix them in the same batch as any code changes (docs-only edits to an app still trigger a build on main, so batch them). Keep the user's labels like "Unofficial" in READMEs.
