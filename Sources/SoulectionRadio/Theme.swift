@@ -16,6 +16,20 @@ enum Theme {
     static let accentRGB = RGB(255, 255, 255)   // filled hearts and icons
     /// Progress color before a show's own colors are known (the site's orange).
     static let progressRGB = RGB(234, 88, 12)
+    /// The site's blue (tracklist times). Too dark to read on its own (about 3.3:1), so the
+    /// app always shows `readableLink(on:)` instead.
+    static let siteLinkRGB = RGB(66, 100, 206)
+    /// The blue for the times on the usual dark background.
+    static let linkRGB = readableLink(on: bgRGB)
+
+    /// The site's blue, lightened just enough to read at 4.5:1 on `background`.
+    static func readableLink(on background: RGB) -> RGB {
+        for step in 0...20 {
+            let candidate = siteLinkRGB.lightened(Double(step) * 0.04)
+            if candidate.contrast(with: background) >= 4.6 { return candidate }
+        }
+        return siteLinkRGB.lightened(0.8)
+    }
 
     static let background = bgRGB.color
     static let border = borderRGB.color
@@ -42,6 +56,9 @@ enum Theme {
         static let track = trackRGB.css
         static let accent = accentRGB.css
         static let progress = progressRGB.css
+        static let link = linkRGB.css
+        /// The site's blue as computed styles report it, to find the times on the page.
+        static let siteLink = siteLinkRGB.triplet
         static let radius = "\(Int(Theme.radius))px"
         static let glassRadius = "\(Int(Theme.glassRadius))px"
         static let font = Theme.fontFamily

@@ -66,8 +66,12 @@ final class Enhance {
     }
 
     private func send(_ c: ShowColors) {
-        let js = "window.__srEnhance && window.__srEnhance.setColors('\(c.background.triplet)','\(c.accent.triplet)');"
+        let js = "window.__srEnhance && window.__srEnhance.setColors('\(c.background.triplet)','\(c.accent.triplet)','\(c.link.triplet)');"
         webView?.evaluateJavaScript(js, completionHandler: nil)
+        // Overscroll and loading areas match the page's new color.
+        let color = c.background.uiColor
+        webView?.backgroundColor = color
+        webView?.scrollView.backgroundColor = color
     }
 
     private func sendGlass() {
@@ -90,10 +94,12 @@ final class Enhance {
 // MARK: - Show colors
 
 /// A dark background color and an accent from a show's cover. The background is dark enough
-/// that every text grey reads at 4.5:1 on it; the accent stands out from it at 3:1 or more.
+/// that every text grey reads at 4.5:1 on it; the accent stands out from it at 3:1 or more;
+/// `link` is the site's blue (tracklist times), lightened just enough to read at 4.5:1 on it.
 struct ShowColors: Equatable, Sendable {
     let background: Theme.RGB
     let accent: Theme.RGB
+    let link: Theme.RGB
 
     /// Finds the colors of an image (JPEG, PNG or WebP), off the main thread.
     static func find(in data: Data) async -> ShowColors? {
@@ -131,7 +137,7 @@ struct ShowColors: Equatable, Sendable {
                 }
             }
         }
-        return ShowColors(background: background, accent: accent)
+        return ShowColors(background: background, accent: accent, link: Theme.readableLink(on: background))
     }
 }
 

@@ -6,10 +6,14 @@ import Foundation
 ///   Glass look (a tinted, blurred, see-through material with a light edge). It's drawn by
 ///   the page, so it's CSS glass in Apple's style; it turns solid when "Reduce
 ///   Transparency" is on (the app tells the page, `setGlass`).
-/// - Show colors: `--sr-art` (a dark color from the playing show's cover) tints the glass,
-///   the full player and its Songs list; `--sr-accent` colors the progress bars. Both
-///   change smoothly between shows (instantly with Reduce Motion). The app finds the colors
-///   (Enhance, with the Rust core) and sends them with `setColors`.
+/// - Show colors: `--sr-art` (a dark color from the playing show's cover) is the whole app's
+///   background: the page, its cards and tracklist, the glass, the full player and its Songs
+///   list, so the player shrinks into a page of the same color. `--sr-accent` colors the
+///   progress bars; `--sr-link` is the site's blue (tracklist times), lightened for this
+///   background so it reads at 4.5:1. All change smoothly between shows (instantly with
+///   Reduce Motion). The app finds the colors (Enhance, with the Rust core) and sends them
+///   with `setColors`. The page's own dark backgrounds and blue text are found by their
+///   computed colors (marked `data-sr-art` / `data-sr-link`), each element once.
 /// - Tracklists: every couple of seconds, the tracklist on screen (an episode page) and the
 ///   one playing are sent to the app for the Songs search, each only when it changed; so is
 ///   the playing show's cover.
@@ -27,7 +31,13 @@ enum EnhanceScript {
           var CSS = [
             '@property --sr-art{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.bg)}',
             '@property --sr-accent{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.progress)}',
-            ':root{--sr-art:\#(Theme.CSS.bg);--sr-accent:\#(Theme.CSS.progress);transition:--sr-art .9s ease,--sr-accent .9s ease}',
+            '@property --sr-link{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.link)}',
+            ':root{--sr-art:\#(Theme.CSS.bg);--sr-accent:\#(Theme.CSS.progress);--sr-link:\#(Theme.CSS.link);transition:--sr-art .9s ease,--sr-accent .9s ease,--sr-link .9s ease}',
+
+            // The whole app in the show's color: the page and its own dark backgrounds, and
+            // the site's blue lightened for it.
+            'html,body,[data-sr-art]{background-color:var(--sr-art) !important}',
+            '[data-sr-link]{color:var(--sr-link) !important}',
             '@media (prefers-reduced-motion: reduce){:root{transition:none}}',
 
             // Surfaces: the show's color, solid (Reduce Transparency) or as glass.
@@ -78,6 +88,39 @@ enum EnhanceScript {
             return null;
           }
 
+          // The page's own dark backgrounds (the site's grey) and blue text (tracklist times),
+          // marked once each so the show's colors replace them. Only after the page changed.
+          var SITE_BG = '\#(Theme.CSS.bg)'.replace(/\s/g, '');
+          var SITE_LINK = '\#(Theme.CSS.siteLink)'.split(',').map(Number);
+          var dirty = true;
+          function nearLink(c) {
+            var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);
+            if (!m) return false;
+            // The site's blue, or any strong blue like it (its exact shade can vary).
+            var r = +m[1], g = +m[2], b = +m[3];
+            var near = Math.abs(r - SITE_LINK[0]) < 30 && Math.abs(g - SITE_LINK[1]) < 30 && Math.abs(b - SITE_LINK[2]) < 30;
+            return near || (b >= 150 && b - r >= 90 && b - g >= 60);
+          }
+          function markPage() {
+            if (!dirty || !document.body) return;
+            dirty = false;
+            var all = document.body.getElementsByTagName('*');
+            for (var i = 0; i < all.length; i++) {
+              var e = all[i];
+              if (e.hasAttribute('data-sr-seen')) continue;
+              var tag = e.tagName;
+              if (tag === 'IMG' || tag === 'IFRAME' || tag === 'SVG' || tag === 'svg' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'path') continue;
+              var cs = getComputedStyle(e);
+              if (cs.backgroundColor.replace(/\s/g, '') === SITE_BG) e.setAttribute('data-sr-art', '');
+              if (nearLink(cs.color) && e.textContent.trim()) e.setAttribute('data-sr-link', '');
+              e.setAttribute('data-sr-seen', '');
+            }
+          }
+          try {
+            new MutationObserver(function () { dirty = true; })
+              .observe(document.documentElement, { childList: true, subtree: true });
+          } catch (e) {}
+
           function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
           var sentShows = {};
           var sentCover = '';
@@ -103,6 +146,7 @@ enum EnhanceScript {
             if (art && root.style.getPropertyValue('--sr-art') !== 'rgb(' + art[0] + ')') {
               root.style.setProperty('--sr-art', 'rgb(' + art[0] + ')');
               root.style.setProperty('--sr-accent', 'rgb(' + art[1] + ')');
+              root.style.setProperty('--sr-link', 'rgb(' + art[2] + ')');
             }
           }
 
@@ -110,6 +154,7 @@ enum EnhanceScript {
             addStyle();
             applyRoot();
             if (document.hidden) return;
+            markPage();
             var mini = siteMini();
             if (mini && !mini.classList.contains('sr-glass-mini')) mini.classList.add('sr-glass-mini');
 
@@ -138,10 +183,10 @@ enum EnhanceScript {
           }
 
           window.__srEnhance = {
-            setColors: function (bg, accent) {
+            setColors: function (bg, accent, link) {
               var ok = /^\d{1,3},\d{1,3},\d{1,3}$/;
-              if (!ok.test(bg) || !ok.test(accent)) return;
-              art = [bg, accent];
+              if (!ok.test(bg) || !ok.test(accent) || !ok.test(link)) return;
+              art = [bg, accent, link];
               applyRoot();
             },
             setGlass: function (on) {
