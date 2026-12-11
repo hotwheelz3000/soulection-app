@@ -38,6 +38,10 @@ enum EnhanceScript {
             // the site's blue lightened for it.
             'html,body,[data-sr-art]{background-color:var(--sr-art) !important}',
             '[data-sr-link]{color:var(--sr-link) !important}',
+            // Outlines (the search box, cards, dividers): a lighter shade of the show's color,
+            // so they stand out the same on every color (the site's fixed grey vanished on some).
+            ':root{--sr-line:color-mix(in srgb,var(--sr-art) 80%,white)}',
+            '[data-sr-line]{border-color:var(--sr-line) !important}',
             '@media (prefers-reduced-motion: reduce){:root{transition:none}}',
 
             // Surfaces: the show's color, solid (Reduce Transparency) or as glass.
@@ -47,7 +51,9 @@ enum EnhanceScript {
               '-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);' +
               'border-color:rgba(255,255,255,.12) !important}',
             // The light edge: a bright line along the top, like light catching the rim of glass.
-            'html.sr-glass .sr-ready,html.sr-glass .sr-note,html.sr-glass .sr-glass-mini{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35) !important}',
+            'html.sr-glass .sr-note{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35) !important}',
+            // The mini players: the light top edge only, no shadow around them.
+            'html.sr-glass .sr-ready,html.sr-glass .sr-glass-mini{box-shadow:inset 0 1px 0 rgba(255,255,255,.18) !important}',
             // The mini players sit on the bottom of the screen: no line there, so they run
             // flush into the screen's edge.
             '.sr-ready,.sr-glass-mini{border-bottom-color:transparent !important}',
@@ -101,6 +107,16 @@ enum EnhanceScript {
             var near = Math.abs(r - SITE_LINK[0]) < 30 && Math.abs(g - SITE_LINK[1]) < 30 && Math.abs(b - SITE_LINK[2]) < 30;
             return near || (b >= 150 && b - r >= 90 && b - g >= 60);
           }
+          // A visible border in a dark grey (the site's outline color).
+          function darkLine(cs) {
+            if (!(parseFloat(cs.borderTopWidth) || parseFloat(cs.borderBottomWidth) ||
+                  parseFloat(cs.borderLeftWidth) || parseFloat(cs.borderRightWidth))) return false;
+            var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(cs.borderTopColor) ||
+                    /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(cs.borderBottomColor);
+            if (!m || (m[4] !== undefined && +m[4] < 0.5)) return false;
+            var r = +m[1], g = +m[2], b = +m[3];
+            return Math.max(r, g, b) < 90 && Math.max(r, g, b) - Math.min(r, g, b) < 14;
+          }
           function markPage() {
             if (!dirty || !document.body) return;
             dirty = false;
@@ -113,6 +129,7 @@ enum EnhanceScript {
               var cs = getComputedStyle(e);
               if (cs.backgroundColor.replace(/\s/g, '') === SITE_BG) e.setAttribute('data-sr-art', '');
               if (nearLink(cs.color) && e.textContent.trim()) e.setAttribute('data-sr-link', '');
+              if (darkLine(cs)) e.setAttribute('data-sr-line', '');
               e.setAttribute('data-sr-seen', '');
             }
           }
