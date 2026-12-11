@@ -132,8 +132,10 @@ enum FavoritesScript {
           // background (WCAG 2.2 AA). The site's own greys are raised to match (see CSS).
           // The values live in Theme.swift (shared with the app's native screens).
           var FONT = '\#(Theme.CSS.font)';
-          var BG = '\#(Theme.CSS.bg)';         // body, header, mini player card
-          var BORDER = '\#(Theme.CSS.border)';     // card and header borders
+          // BG and BORDER follow the playing show's colors (EnhanceScript sets --sr-art and
+          // --sr-line), so every part of the app drawn here takes them the moment it appears.
+          var BG = 'var(--sr-art, \#(Theme.CSS.bg))';         // body, header, mini player card
+          var BORDER = 'var(--sr-line, \#(Theme.CSS.border))';     // card and header borders
           var TEXT = '\#(Theme.CSS.text)';    // body text, song and artist (site: 138; now 8.9:1)
           var MUTED = '\#(Theme.CSS.muted)';   // show lines, labels, headings (site: 90; now 5.9:1)
           var TRACK = '\#(Theme.CSS.track)';   // progress track (site: 58; now 3.1:1 as a control)
@@ -4214,7 +4216,6 @@ enum FavoritesScript {
           // How far a drag travels to open fully: the mini player's top edge to the top.
           function playerTravel() { return Math.max(120, (fpFrom || miniCard()).top); }
           var fpTravel = 0;
-          var BG_RGB = BG.replace(/^rgb\(|\)$/g, '');
           // While closing, the mini player is measured every frame: where it sits can still
           // change as the page settles, so the card always lands exactly on it.
           var fpClosing = false;
@@ -4236,7 +4237,9 @@ enum FavoritesScript {
             root.clipPath = clip;
             root.webkitClipPath = clip;
             var solid = Math.min(1, e / 0.25);
-            root.backgroundColor = 'rgba(' + BG_RGB + ',' + solid.toFixed(3) + ')';
+            // The show's color, fading in as the card grows (out as it shrinks), so the page
+            // shows through at the start instead of a solid block.
+            root.backgroundColor = 'color-mix(in srgb, ' + BG + ' ' + (solid * 100).toFixed(1) + '%, transparent)';
             fp.bg.style.opacity = (0.35 * Math.min(1, e / 0.5)).toFixed(3);
             var show = Math.max(0, Math.min(1, (e - 0.65) / 0.35)); // the details come in last
             fp.inner.style.opacity = show.toFixed(3);

@@ -63,8 +63,8 @@ enum EnhanceScript {
             // Buttons and the search box on glass: a lighter glass of their own.
             'html.sr-glass .sr-sheet .sr-btn,html.sr-glass .sr-note .sr-btn,html.sr-glass .sr-sheet .sr-search{background:rgba(255,255,255,.08) !important;border-color:rgba(255,255,255,.12) !important}',
 
-            // Full player: the show's color behind the blurred cover.
-            '.sr-np{background:var(--sr-art) !important;transition:background-color .9s ease}',
+            // Full player: the show's color behind the blurred cover (its own background
+            // already is the show's color, fading in and out as it opens and closes).
             '.sr-np-bg::after{background:linear-gradient(180deg,color-mix(in srgb,var(--sr-art) 20%,transparent) 0%,color-mix(in srgb,var(--sr-art) 85%,transparent) 55%,var(--sr-art) 100%) !important}',
             '.sr-np-songs{background:var(--sr-art) !important}',
             'html.sr-glass .sr-np-songs{background:' + GLASS + ' !important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}',

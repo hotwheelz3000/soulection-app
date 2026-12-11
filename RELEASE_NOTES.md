@@ -4,6 +4,7 @@
 - **Show colors.** The whole app (the page, tracklists, glass, big player and progress bars) takes its color from the playing show's cover and changes smoothly when the show does, so the big player shrinks into a page of the same color. Text stays easy to read on every color, and the blue tracklist times brighten just enough to read on each one.
 - **Songs search.** In the Likes panel, tap **Songs** and type in the search box at the top to search the tracklists of every show you've opened or played for a song or artist. Tap a result and the show plays from that song.
 - **Flush mini player.** No line or shadow along the bottom of the mini player: it runs straight into the bottom of the screen.
+- **Smooth colors.** Rows in History and Likes no longer flash grey while you scroll, and the big player fades in and out again as it opens and closes, with no colored block over the page.
 - **Outlines on every color.** The search box, cards and dividers are outlined in a lighter shade of the show's color, so they stay visible on every show.
 - **Top buttons stay put.** After the Likes panel had been open, a page without the site's search bar could take the top buttons (Back, Home, Likes, dice and the rest) with it, and they were missing when you went back. They now always come back to the top bar.
 
