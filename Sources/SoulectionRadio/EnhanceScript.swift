@@ -80,11 +80,14 @@ enum EnhanceScript {
           var sentShows = {};
           var sentCover = '';
 
-          function sendShow(show) {
+          // `from` keeps the page's and the player's copies apart, so the two (which can word a
+          // song slightly differently) don't keep replacing each other.
+          function sendShow(show, from) {
             if (!show || !show.path || !show.tracks || !show.tracks.length) return;
             show.path = show.path.replace(/\/$/, '');
-            if (same(sentShows[show.path], show)) return;
-            sentShows[show.path] = show;
+            var key = from + show.path;
+            if (same(sentShows[key], show)) return;
+            sentShows[key] = show;
             post({ op: 'show', path: show.path, title: show.title || '', cover: show.cover || '', tracks: show.tracks });
           }
 
@@ -110,7 +113,7 @@ enum EnhanceScript {
 
             var fav = window.__soulectionFavorites;
             if (fav && fav.pageTracklist) {
-              try { sendShow(fav.pageTracklist()); } catch (e) {}
+              try { sendShow(fav.pageTracklist(), 'page:'); } catch (e) {}
             }
             var np = window.__soulectionNowPlaying;
             var st = null;
@@ -123,7 +126,7 @@ enum EnhanceScript {
                 tracks: st.tracks
                   .filter(function (t) { return t.title && !/^\s*VO\b/i.test(t.artist || ''); })
                   .map(function (t) { return { start: t.start, artist: t.artist || '', song: t.title }; })
-              });
+              }, 'player:');
             }
             var cover = st && st.cover ? st.cover : '';
             if (cover && cover !== sentCover && /^https:/.test(cover)) {
