@@ -88,9 +88,23 @@ enum EnhanceScript {
             post({ op: 'show', path: show.path, title: show.title || '', cover: show.cover || '', tracks: show.tracks });
           }
 
+          var glassOn = true; // until the app says otherwise (Reduce Transparency)
+          var art = null;     // [art, accent] from the app
+          // Applied again on each tick, in case the page swapped its root element.
+          function applyRoot() {
+            var root = document.documentElement;
+            if (!root) return;
+            if (root.classList.contains('sr-glass') !== glassOn) root.classList.toggle('sr-glass', glassOn);
+            if (art && root.style.getPropertyValue('--sr-art') !== 'rgb(' + art[0] + ')') {
+              root.style.setProperty('--sr-art', 'rgb(' + art[0] + ')');
+              root.style.setProperty('--sr-accent', 'rgb(' + art[1] + ')');
+            }
+          }
+
           function tick() {
-            if (document.hidden) return;
             addStyle();
+            applyRoot();
+            if (document.hidden) return;
             var mini = siteMini();
             if (mini && !mini.classList.contains('sr-glass-mini')) mini.classList.add('sr-glass-mini');
 
@@ -119,19 +133,18 @@ enum EnhanceScript {
           }
 
           window.__srEnhance = {
-            setColors: function (art, accent) {
+            setColors: function (bg, accent) {
               var ok = /^\d{1,3},\d{1,3},\d{1,3}$/;
-              if (!ok.test(art) || !ok.test(accent)) return;
-              var root = document.documentElement.style;
-              root.setProperty('--sr-art', 'rgb(' + art + ')');
-              root.setProperty('--sr-accent', 'rgb(' + accent + ')');
+              if (!ok.test(bg) || !ok.test(accent)) return;
+              art = [bg, accent];
+              applyRoot();
             },
             setGlass: function (on) {
-              document.documentElement.classList.toggle('sr-glass', !!on);
+              glassOn = !!on;
+              applyRoot();
             }
           };
-          // Glass until the app says otherwise (Reduce Transparency).
-          document.documentElement.classList.add('sr-glass');
+          applyRoot();
 
           setInterval(tick, 2000);
           document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
