@@ -36,9 +36,11 @@ enum EnhanceScript {
               'background:' + GLASS + ' !important;' +
               '-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);' +
               'border-color:rgba(255,255,255,.12) !important}',
-            // The light edge: a bright line along the top and a faint one along the bottom,
-            // like light catching the rim of glass.
-            'html.sr-glass .sr-ready,html.sr-glass .sr-note,html.sr-glass .sr-glass-mini{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35) !important}',
+            // The light edge: a bright line along the top, like light catching the rim of glass.
+            'html.sr-glass .sr-ready,html.sr-glass .sr-note,html.sr-glass .sr-glass-mini{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35) !important}',
+            // The mini players sit on the bottom of the screen: no line there, so they run
+            // flush into the screen's edge.
+            '.sr-ready,.sr-glass-mini{border-bottom-color:transparent !important}',
             'html.sr-glass .sr-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -10px 30px rgba(0,0,0,.35) !important;border-radius:\#(Theme.CSS.glassRadius) \#(Theme.CSS.glassRadius) 0 0 !important}',
             'html.sr-glass .sr-appbar:not(.sr-appbar-hold){box-shadow:inset 0 -1px 0 rgba(255,255,255,.08) !important;border-bottom-color:transparent !important}',
             'html.sr-glass .sr-note{border-radius:\#(Theme.CSS.glassRadius) !important}',
