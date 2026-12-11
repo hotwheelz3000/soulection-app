@@ -5,6 +5,8 @@ included:
 excluded:
   - .build
   - xtool
+  - Sources/AppCore
+  - Sources/AppCoreFFI
 disabled_rules:
   - line_length
   - identifier_name

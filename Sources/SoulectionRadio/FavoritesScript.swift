@@ -130,13 +130,14 @@ enum FavoritesScript {
           // Site styles, read from radio.soulection.com (computed values on an iPhone-sized page),
           // with the text greys raised so all text reads at 4.5:1 or better on the dark
           // background (WCAG 2.2 AA). The site's own greys are raised to match (see CSS).
-          var FONT = '"Bai Jamjuree", sans-serif';
-          var BG = 'rgb(26, 26, 26)';         // body, header, mini player card
-          var BORDER = 'rgb(42, 42, 42)';     // card and header borders
-          var TEXT = 'rgb(180, 180, 180)';    // body text, song and artist (site: 138; now 8.9:1)
-          var MUTED = 'rgb(150, 150, 150)';   // show lines, labels, headings (site: 90; now 5.9:1)
-          var TRACK = 'rgb(105, 105, 105)';   // progress track (site: 58; now 3.1:1 as a control)
-          var ACCENT = 'rgb(255, 255, 255)';  // filled hearts and icons
+          // The values live in Theme.swift (shared with the app's native screens).
+          var FONT = '\#(Theme.CSS.font)';
+          var BG = '\#(Theme.CSS.bg)';         // body, header, mini player card
+          var BORDER = '\#(Theme.CSS.border)';     // card and header borders
+          var TEXT = '\#(Theme.CSS.text)';    // body text, song and artist (site: 138; now 8.9:1)
+          var MUTED = '\#(Theme.CSS.muted)';   // show lines, labels, headings (site: 90; now 5.9:1)
+          var TRACK = '\#(Theme.CSS.track)';   // progress track (site: 58; now 3.1:1 as a control)
+          var ACCENT = '\#(Theme.CSS.accent)';  // filled hearts and icons
           var HOVER = 'rgba(51, 65, 85, 0.7)'; // tracklist row hover
           var SHADOW = 'rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, rgba(0, 0, 0, 0.1) 0px 4px 6px -4px';
 
@@ -948,6 +949,21 @@ enum FavoritesScript {
               });
             },
             pickSavedFile: function (restored, reason) { pickSavedFileNote(restored, reason); },
+            // Songs search (the app): play a show from a song, carrying on through the show.
+            playAt: function (path, t) {
+              if (typeof path !== 'string' || !/^\/episodes\/[^/?#]+$/.test(path)) return;
+              resumeShow({ path: path, t: Math.max(0, +t || 0) + 3 });
+            },
+            // The tracklist on screen (an episode page), for the app's Songs search.
+            pageTracklist: function () {
+              var path = episodePath();
+              if (!path) return null;
+              var info = pageEpisodeInfo();
+              var tracks = pageRows()
+                .filter(function (r) { return !r.vo; })
+                .map(function (r) { return { start: r.start, artist: r.artist, song: r.song }; });
+              return { path: path, title: info.show, cover: info.cover, tracks: tracks };
+            },
             canGoBack: function (v, f) { canBack = !!v; canForward = !!f; setBackState(); },
             sleepFired: function () { sleep = null; saveSleep(); renderMoon(); },
             receive: function (list, opts) {
@@ -1575,8 +1591,17 @@ enum FavoritesScript {
             favTab.type = histTab.type = 'button';
             favTab.addEventListener('click', function () { setMode('favorites'); });
             histTab.addEventListener('click', function () { setMode('history'); });
+            // Songs: the app's search across the tracklists of every show you've opened.
+            var songsTab = el('button', 'sr-tabbtn sr-songs-tab', 'Songs');
+            songsTab.type = 'button';
+            songsTab.setAttribute('aria-label', 'Search songs in tracklists');
+            songsTab.addEventListener('click', function () {
+              closeSheet();
+              try { window.webkit.messageHandlers.soulectionEnhance.postMessage({ op: 'songSearch' }); } catch (e) {}
+            });
             tabs.appendChild(histTab);
             tabs.appendChild(favTab);
+            tabs.appendChild(songsTab);
             head.appendChild(tabs);
             var sub = el('div', 'sr-sheet-sub');
             head.appendChild(sub);

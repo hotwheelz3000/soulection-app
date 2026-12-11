@@ -26,6 +26,8 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 - **Plays with the screen off,** and doesn't stop other audio when you open it.
 - **Lock screen and Dynamic Island** show the song, artist and cover; next / previous jump between songs in the show.
 - **Big player:** tap the player at the bottom, or swipe it up (from the player or its tab). Big artwork, a draggable progress bar, previous / play / next, a heart, the sleep timer and AirPlay. **Playing from** opens the show's page. Swipe down to close; if it's open when you leave the app, it's still open when you come back.
+- **Songs search:** in the Likes panel, tap **Songs** to find a song or artist in the tracklists of every show you've opened or played. Tap a result to play that show from that song.
+- **Show colors and glass:** the top bar, the players, the Likes panel and messages are see-through glass tinted with the playing show's cover colors; the big player and progress bars follow the show too. **Reduce Transparency** makes the glass solid.
 - **Up Next:** the songs coming up (in Likes, History or Mixtape) or the show's songs. Tap one to play it, or its heart to like it.
 - **Swipe to skip:** swipe the mini player left for the next song, right for the one before. (VoiceOver gets Previous / Next buttons.) The back button in the big player restarts the song first, like Spotify.
 - **Where you left off:** after the app is closed, it opens with the last song in the mini player, paused at the same spot (Mixtape and playlists too). Tap play to carry on.
@@ -91,10 +93,12 @@ I'm a beginner developer. I built this by describing what I wanted to Claude Cod
   - `FavoritesScript.swift`: the injected JavaScript for hearts, Likes/History, playlists and the player relay, both players, Up Next, the sleep timer, dice, Mixtape, Continue listening, help and the welcome screen.
   - `NowPlayingScript.swift`: lock-screen info and track buttons, on the page and inside the player frames.
   - `Favorites.swift`: storage for likes and history, backups (on the iPhone and iCloud Drive), Export/Import, the sleep timer, the volume dip, AirPlay, sharing and Spotify/Apple Music links.
+  - `EnhanceScript.swift`: the glass look, show colors and tracklist collection on the page. `Enhancements.swift`: show colors (found by the Rust core), the saved tracklists and their search index. `SongSearchView.swift`: the Songs search screen. `Theme.swift`: the app's colors, corners and font, used by the native screens and the injected scripts.
   - `WebView.swift`: the web view and its layout fixes. `NewShows.swift`: new-show notifications. `SoulectionRadioApp.swift`: audio setup. `ContentView.swift` / `PageAppearance.swift`: the screen and background color. `BuildInfo.swift`: the version shown in Help (written by the workflow).
 - **Settings:** `xtool.yml` (name, bundle ID, icon) and `SoulectionRadio-Info.plist` (home screen name, version, background audio, file sharing). Icon: `Resources/AppIcon.png`.
 - **Releases:** the title uses `CFBundleShortVersionString`, and the notes come from `RELEASE_NOTES.md`. Change both for a new version.
-- **Build:** pushes to `main` build automatically, or run `xtool dev build --ipa` locally.
+- **Rust core** (`rust/`): finds a cover's main colors and powers the Songs search. The workflow tests it (`cargo test`, Clippy), builds it for iPhone and writes its Swift bindings (`Sources/AppCore`, not committed).
+- **Build:** every push builds; only `main` publishes the release. Or run `xtool dev build --ipa` locally (with no Rust bindings it builds without show colors).
 - **Claude Code skills** in `.claude/skills/`: xtool notes, mock testing (`ios-app-testing`), the release flow, fresh-eyes review, documentation audit, the pre-release check and CI fixes (`prbuddy`).
 
 ## Updates
@@ -109,4 +113,4 @@ https://github.com/hotwheelz3000/soulection-app/releases/download/latest/source.
 
 - **JavaScript check:** `scripts/check-js.py` runs `node --check` on every script held in a Swift multi-line string. A syntax error stops the build and points at the Swift file and line.
 - **Mock tests:** before a change goes out, the injected JavaScript is run in headless Chromium against a mock of the site (playback, likes, playlists, panels, resume) with an axe-core accessibility scan. These run in the Claude Code session, not in the build.
-- **Dependabot:** `.github/dependabot.yml` opens a pull request each week when the build's GitHub Actions have updates. Merge it to update.
+- **Dependabot:** `.github/dependabot.yml` opens a pull request each week when the build's GitHub Actions or Rust packages have updates. Merge it to update.

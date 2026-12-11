@@ -1,0 +1,10 @@
+# Names of the generated bindings.
+[bindings.swift]
+module_name = "AppCore"
+ffi_module_name = "AppCoreFFI"
+ffi_module_filename = "AppCoreFFI"
+generate_module_map = false
+
+[bindings.kotlin]
+package_name = "com.hotwheelz3000.core"
+cdylib_name = "app_core"

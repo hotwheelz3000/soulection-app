@@ -5,6 +5,7 @@ import WebKit
 struct WebView: UIViewRepresentable {
     let url: URL
     let appearance: PageAppearance
+    let enhance: Enhance
 
     func makeCoordinator() -> Coordinator {
         Coordinator(homeURL: url, appearance: appearance)
@@ -46,7 +47,15 @@ struct WebView: UIViewRepresentable {
                 forMainFrameOnly: true
             )
         )
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: EnhanceScript.source,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+        )
         configuration.userContentController.add(context.coordinator.favorites, name: FavoritesBridge.name)
+        configuration.userContentController.add(enhance.bridge, name: EnhanceBridge.name)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -69,6 +78,7 @@ struct WebView: UIViewRepresentable {
 
         context.coordinator.webView = webView
         context.coordinator.favorites.webView = webView
+        enhance.webView = webView
         // Opened by tapping a new-show notification: start on that show.
         var start = url
         if let path = NewShows.shared.takePendingPath(), let show = URL(string: path, relativeTo: url)?.absoluteURL {

@@ -11,3 +11,7 @@ DerivedData/
 
 # Temporary venv used by the icon fetch step in CI
 /.icon-venv
+
+# Rust core: written by the Build IPA workflow from rust/, not committed.
+/Sources/AppCore/
+/Sources/AppCoreFFI/
