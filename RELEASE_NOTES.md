@@ -2,7 +2,7 @@
 
 - **Liquid Glass.** The top bar, the mini player, the Likes panel and messages are now see-through glass with a soft light edge, so the page shows through as you scroll. Turn on Reduce Transparency in Settings and they go solid.
 - **Show colors.** The glass, the big player and the progress bars take their colors from the playing show's cover, and change smoothly when the show does. Text stays easy to read on every color.
-- **Songs search.** In the Likes panel, tap **Songs** to search the tracklists of every show you've opened or played for a song or artist. Tap a result and the show plays from that song.
+- **Songs search.** In the Likes panel, tap **Songs** and type in the search box at the top to search the tracklists of every show you've opened or played for a song or artist. Tap a result and the show plays from that song.
 
 ## Soulection Radio 5.2.2
 

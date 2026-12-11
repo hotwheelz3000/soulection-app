@@ -7,11 +7,13 @@ struct SongSearchView: View {
     let enhance: Enhance
     @State private var query = ""
     @State private var results: [SongResult] = []
+    @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
+                searchBox
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     hint
                 } else if results.isEmpty {
@@ -29,7 +31,6 @@ struct SongSearchView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.immediately)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Song or artist")
             .onChange(of: query) { _, new in results = enhance.library.search(new) }
             .navigationTitle("Songs")
             .navigationBarTitleDisplayMode(.inline)
@@ -42,6 +43,11 @@ struct SongSearchView: View {
         .tint(.white)
         .presentationDetents([.large])
         .presentationBackground(searchBackground)
+        .task {
+            // After the sheet has slid up, so the keyboard comes up with it.
+            try? await Task.sleep(for: .milliseconds(400))
+            typing = true
+        }
     }
 
     /// Glass on iOS 26 (the sheet's own material shows through), the app's dark color before.
@@ -50,6 +56,41 @@ struct SongSearchView: View {
             return AnyShapeStyle(Theme.background.opacity(0.55))
         }
         return AnyShapeStyle(Theme.background)
+    }
+
+    /// The app's own search box (iOS doesn't always show its built-in one in a sheet): a glass
+    /// pill at the top, ready to type in when the sheet opens.
+    private var searchBox: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            TextField("Song or artist", text: $query)
+                .focused($typing)
+                .foregroundStyle(.white)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit { typing = false }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    typing = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(.ultraThinMaterial, in: .capsule)
+        .overlay(Capsule().stroke(.white.opacity(0.14)))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
     }
 
     private var hint: some View {
