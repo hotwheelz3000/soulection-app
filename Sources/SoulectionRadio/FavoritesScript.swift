@@ -2133,7 +2133,14 @@ enum FavoritesScript {
 
           // The site's search box in its top bar (the app's buttons sit on both sides of it).
           function searchBox() {
-            var input = document.querySelector('input[placeholder*="Search" i]');
+            // The site's search box only: the app's own (the Likes panel's "Search your
+            // History") would otherwise be picked on pages without the site's, and the buttons
+            // moved into the hidden panel.
+            var inputs = document.querySelectorAll('input[placeholder*="Search" i]');
+            var input = null;
+            for (var i = 0; i < inputs.length; i++) {
+              if (!inputs[i].closest('.sr-fav-root') && !inputs[i].classList.contains('sr-search')) { input = inputs[i]; break; }
+            }
             if (!input) return null;
             // Climb to the box that sits beside the logo / back link in the top bar row.
             for (var e = input; e && e.parentElement && e.parentElement !== document.body; e = e.parentElement) {
@@ -5419,7 +5426,7 @@ enum FavoritesScript {
             new MutationObserver(function (mutations) {
               // The site swapped its top bar: move the buttons right away, before the screen
               // draws, so they never blink out or jump.
-              if (appBar && (!appBar.left.isConnected || (appBar.left.parentElement === appBar.root && searchBox()))) fitAppBar();
+              if (appBar && (!appBar.left.isConnected || appBar.left.closest('.sr-fav-root') || (appBar.left.parentElement === appBar.root && searchBox()))) fitAppBar();
               for (var i = 0; i < mutations.length; i++) {
                 var target = mutations[i].target;
                 // Ignore our own elements so updating a heart doesn't trigger another pass.
