@@ -35,12 +35,9 @@ enum Theme {
     static let border = borderRGB.color
     static let text = textRGB.color
     static let muted = mutedRGB.color
-    static let accent = accentRGB.color
 
     // MARK: Shape and type
 
-    /// Corner radius of cards and sheets (the site's mini player card).
-    static let radius: CGFloat = 9
     /// Corner radius of the glass bars and players.
     static let glassRadius: CGFloat = 18
     /// The site's font. Native screens use the system font in the same weights.
@@ -59,7 +56,6 @@ enum Theme {
         static let link = linkRGB.css
         /// The site's blue as computed styles report it, to find the times on the page.
         static let siteLink = siteLinkRGB.triplet
-        static let radius = "\(Int(Theme.radius))px"
         static let glassRadius = "\(Int(Theme.glassRadius))px"
         static let font = Theme.fontFamily
     }

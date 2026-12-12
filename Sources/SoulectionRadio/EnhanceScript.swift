@@ -32,20 +32,23 @@ enum EnhanceScript {
             '@property --sr-art{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.bg)}',
             '@property --sr-accent{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.progress)}',
             '@property --sr-link{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.link)}',
-            ':root{--sr-art:\#(Theme.CSS.bg);--sr-accent:\#(Theme.CSS.progress);--sr-link:\#(Theme.CSS.link);transition:--sr-art .9s ease,--sr-accent .9s ease,--sr-link .9s ease}',
+            // --sr-line: outlines, a lighter shade of the show's color so they stand out the same
+            // on every color (the site's fixed grey vanished on some).
+            ':root{--sr-art:\#(Theme.CSS.bg);--sr-accent:\#(Theme.CSS.progress);--sr-link:\#(Theme.CSS.link);' +
+              '--sr-line:color-mix(in srgb,var(--sr-art) 80%,white);' +
+              'transition:--sr-art .9s ease,--sr-accent .9s ease,--sr-link .9s ease}',
 
-            // The whole app in the show's color: the page and its own dark backgrounds, and
-            // the site's blue lightened for it.
+            // The site's own parts in the show's colors: the page and its dark backgrounds, the
+            // site's blue lightened for it, and its outlines. (The app's own parts use these
+            // colors directly: FavoritesScript's BG and BORDER.)
             'html,body,[data-sr-art]{background-color:var(--sr-art) !important}',
             '[data-sr-link]{color:var(--sr-link) !important}',
-            // Outlines (the search box, cards, dividers): a lighter shade of the show's color,
-            // so they stand out the same on every color (the site's fixed grey vanished on some).
-            ':root{--sr-line:color-mix(in srgb,var(--sr-art) 80%,white)}',
             '[data-sr-line]{border-color:var(--sr-line) !important}',
             '@media (prefers-reduced-motion: reduce){:root{transition:none}}',
 
-            // Surfaces: the show's color, solid (Reduce Transparency) or as glass.
-            '.sr-appbar:not(.sr-appbar-hold),.sr-ready,.sr-sheet,.sr-note,.sr-glass-mini{background:var(--sr-art) !important;transition:background-color .9s ease}',
+            // Surfaces: the show's color, solid (Reduce Transparency) or as glass. The site's
+            // mini player needs it set; the app's own surfaces already have it.
+            '.sr-glass-mini{background:var(--sr-art) !important}',
             'html.sr-glass .sr-appbar:not(.sr-appbar-hold),html.sr-glass .sr-ready,html.sr-glass .sr-sheet,html.sr-glass .sr-note,html.sr-glass .sr-glass-mini{' +
               'background:' + GLASS + ' !important;' +
               '-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);' +
@@ -63,10 +66,7 @@ enum EnhanceScript {
             // Buttons and the search box on glass: a lighter glass of their own.
             'html.sr-glass .sr-sheet .sr-btn,html.sr-glass .sr-note .sr-btn,html.sr-glass .sr-sheet .sr-search{background:rgba(255,255,255,.08) !important;border-color:rgba(255,255,255,.12) !important}',
 
-            // Full player: the show's color behind the blurred cover (its own background
-            // already is the show's color, fading in and out as it opens and closes).
-            '.sr-np-bg::after{background:linear-gradient(180deg,color-mix(in srgb,var(--sr-art) 20%,transparent) 0%,color-mix(in srgb,var(--sr-art) 85%,transparent) 55%,var(--sr-art) 100%) !important}',
-            '.sr-np-songs{background:var(--sr-art) !important}',
+            // Full player: Up Next as glass.
             'html.sr-glass .sr-np-songs{background:' + GLASS + ' !important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}',
 
             // Progress: the show's accent.
@@ -124,6 +124,8 @@ enum EnhanceScript {
             for (var i = 0; i < all.length; i++) {
               var e = all[i];
               if (e.hasAttribute('data-sr-seen')) continue;
+              // The app's own parts already use the show's colors.
+              if (typeof e.className === 'string' && e.className.lastIndexOf('sr-', 0) === 0) continue;
               var tag = e.tagName;
               if (tag === 'IMG' || tag === 'IFRAME' || tag === 'SVG' || tag === 'svg' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'path') continue;
               var cs = getComputedStyle(e);

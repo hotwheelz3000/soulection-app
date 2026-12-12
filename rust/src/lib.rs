@@ -7,12 +7,6 @@ uniffi::setup_scaffolding!();
 
 use std::sync::Mutex;
 
-/// Version of this Rust core.
-#[uniffi::export]
-pub fn core_version() -> String {
-    format!("app_core {}", env!("CARGO_PKG_VERSION"))
-}
-
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
     #[error("{0}")]
@@ -117,11 +111,6 @@ impl SearchIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn version_names_the_crate() {
-        assert!(core_version().starts_with("app_core "));
-    }
 
     #[test]
     fn search_finds_artist() {

@@ -50,12 +50,19 @@ final class Enhance {
         if let cached = cache[url] { return apply(cached) }
         guard let address = URL(string: url), address.scheme == "https" else { return }
         Task {
-            guard let (data, response) = try? await URLSession.shared.data(from: address),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  let found = await ShowColors.find(in: data)
-            else { return }
-            cache[url] = found
-            if coverURL == url { apply(found) }
+            // One retry, a few seconds later, if the first download fails.
+            for attempt in 0..<2 {
+                if attempt > 0 { try? await Task.sleep(for: .seconds(4)) }
+                guard coverURL == url else { return }
+                if let (data, response) = try? await URLSession.shared.data(from: address),
+                   (response as? HTTPURLResponse)?.statusCode == 200,
+                   let found = await ShowColors.find(in: data)
+                {
+                    cache[url] = found
+                    if coverURL == url { apply(found) }
+                    return
+                }
+            }
         }
     }
 

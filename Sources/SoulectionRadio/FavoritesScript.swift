@@ -482,7 +482,7 @@ enum FavoritesScript {
             '.sr-np-fly{position:absolute;left:0;top:0;z-index:3;object-fit:cover;pointer-events:none;box-shadow:0 18px 40px rgba(0,0,0,.45);will-change:transform,width,height}',
             '.sr-np-ghost{position:absolute;left:0;top:0;z-index:2;pointer-events:none;will-change:transform,opacity}',
             '.sr-np-bg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(50px) saturate(1.2);opacity:.35;pointer-events:none}',
-            '.sr-np-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,26,26,.2) 0%,rgba(26,26,26,.85) 55%,' + BG + ' 100%)}',
+            '.sr-np-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,' + BG + ' 20%,transparent) 0%,color-mix(in srgb,' + BG + ' 85%,transparent) 55%,' + BG + ' 100%)}',
             '.sr-np-inner{position:relative;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 6px) 24px calc(env(safe-area-inset-bottom) + 18px)}',
             '.sr-np-top{display:flex;align-items:center;gap:8px;flex:none}',
             '.sr-np-from{flex:1;min-width:0;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}',
@@ -2425,6 +2425,7 @@ enum FavoritesScript {
             return [
               [HOME, 'Back, Forward and Home', 'Top left, on every page: go back a page, forward again after going back, or straight to the home page.'],
               [HEART, 'Likes', 'The songs you liked and the songs you played. Play them in a row, search them, or tap a cover to open its show. Under History, Continue listening picks a show back up where you left it.'],
+              [HEART, 'Songs search', 'In Likes, tap Songs to find a song or artist in the tracklists of every show you’ve opened or played. Tap one and that show plays from that song.'],
               [DICE, 'Random show', 'Plays a random show from the start.'],
               [CASSETTE, 'Mixtape', 'Plays random songs from random shows, nonstop. Each song goes into your Likes, even if you skip it, and into History once it plays. You can remove any you don’t want.'],
               [MOON, 'Sleep timer', 'Turns the music down slowly and stops it after a set time, or at the end of a song or show.'],
