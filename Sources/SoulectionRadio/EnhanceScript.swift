@@ -86,10 +86,14 @@ enum EnhanceScript {
           addStyle();
 
           // The site's own mini player: the fixed card around the playback slider.
+          // (Never the copy inside the app's big player.)
           function siteMini() {
-            var slider = document.querySelector('[role="slider"][aria-valuenow]');
-            for (var e = slider; e && e !== document.body; e = e.parentElement) {
-              if (e.querySelector('img') && /\bfixed\b/.test(e.className || '')) return e;
+            var sliders = document.querySelectorAll('[role="slider"][aria-valuenow]');
+            for (var i = 0; i < sliders.length; i++) {
+              if (sliders[i].closest('.sr-np, .sr-fav-root')) continue;
+              for (var e = sliders[i]; e && e !== document.body; e = e.parentElement) {
+                if (e.querySelector('img') && /\bfixed\b/.test(e.className || '')) return e;
+              }
             }
             return null;
           }
@@ -138,6 +142,7 @@ enum EnhanceScript {
           }
           // New parts take the show's colors the moment they appear (the site's mini player
           // too), not at the next check: otherwise they'd flash the old grey first.
+          var APP_PARTS = '.sr-np, .sr-fav-root, .sr-appbar, .sr-ready, .sr-note, .sr-welcome, .sr-tip, .sr-mini-over';
           var pending = [];
           var queued = false;
           function markNow() {
@@ -147,6 +152,10 @@ enum EnhanceScript {
             for (var i = 0; i < nodes.length; i++) {
               var n = nodes[i];
               if (!n.isConnected) continue;
+              // The app's own player, panels and bars already use the show's colors; the player
+              // redraws parts of itself several times a second, so checking them would cost
+              // frames while it opens and closes.
+              if (n.closest && n.closest(APP_PARTS)) continue;
               markOne(n);
               var inner = n.getElementsByTagName('*');
               for (var j = 0; j < inner.length; j++) markOne(inner[j]);

@@ -1174,11 +1174,16 @@ enum FavoritesScript {
           // ---------------------------------------------------------------------------
           // Page structure (radio.soulection.com, as probed)
           // ---------------------------------------------------------------------------
+          // The site's own mini player. Never the copy of it the big player animates with
+          // (inside .sr-np): when the site rebuilds its mini player mid-close, that copy was
+          // the only one left, and the card shrank toward it at the top.
           function miniPlayer() {
-            var slider = document.querySelector('[role="slider"][aria-valuenow]');
-            if (!slider) return null;
-            for (var e = slider; e && e !== document.body; e = e.parentElement) {
-              if (e.querySelector('img') && /\bfixed\b/.test(e.className || '')) return e;
+            var sliders = document.querySelectorAll('[role="slider"][aria-valuenow]');
+            for (var i = 0; i < sliders.length; i++) {
+              if (sliders[i].closest('.sr-np, .sr-fav-root')) continue;
+              for (var e = sliders[i]; e && e !== document.body; e = e.parentElement) {
+                if (e.querySelector('img') && /\bfixed\b/.test(e.className || '')) return e;
+              }
             }
             return null;
           }
@@ -4240,6 +4245,7 @@ enum FavoritesScript {
               // The site swapped in a new mini player mid-close: it stays hidden until the card
               // lands on it (it fades in at the end, like the one it replaced).
               var now = playerCard();
+              // Measured only when the mini player really changed.
               if (now && fly.card && now !== fly.card && now.getBoundingClientRect().width) {
                 fly.card = now;
                 fly.cardOpacity = now.style.opacity;
