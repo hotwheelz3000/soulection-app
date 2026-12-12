@@ -96,6 +96,19 @@ final class Enhance {
         let js = "(function(p){p=JSON.parse(atob(p));var f=window.__soulectionFavorites;if(f&&f.playAt){f.playAt(p,\(start));}})('\(literal)')"
         webView?.evaluateJavaScript(js, completionHandler: nil)
     }
+
+    /// Plays the song as soon as the current song ends (the sheet stays open).
+    func playNext(_ result: SongResult) {
+        var song: [String: Any] = [
+            "song": result.song, "artist": result.artist, "show": result.show,
+            "cover": result.cover, "path": result.path, "start": max(0, result.start),
+        ]
+        if let end = result.end { song["end"] = end }
+        guard let data = try? JSONSerialization.data(withJSONObject: song) else { return }
+        let literal = data.base64EncodedString()
+        let js = "(function(p){p=JSON.parse(decodeURIComponent(escape(atob(p))));var f=window.__soulectionFavorites;if(f&&f.playNext){f.playNext(p);}})('\(literal)')"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
 }
 
 // MARK: - Show colors
@@ -172,6 +185,8 @@ struct SongResult: Identifiable, Equatable {
     let cover: String
     let path: String
     let start: Double
+    /// Where the next song starts (nil for the last song): Play next stops here.
+    var end: Double? = nil
 
     var time: String {
         let s = Int(start)
@@ -240,11 +255,13 @@ final class TrackLibrary {
         index = SearchIndex()
         #endif
         for show in shows.values {
-            for track in show.tracks where !track.song.isEmpty {
+            let ordered = show.tracks.sorted { $0.start < $1.start }
+            for (i, track) in ordered.enumerated() where !track.song.isEmpty {
+                let next = ordered[(i + 1)...].first { $0.start > track.start }
                 let result = SongResult(
                     id: "\(show.path)#\(Int(track.start))",
                     song: track.song, artist: track.artist, show: show.title,
-                    cover: show.cover, path: show.path, start: track.start
+                    cover: show.cover, path: show.path, start: track.start, end: next?.start
                 )
                 songs[result.id] = result
                 #if canImport(AppCore)

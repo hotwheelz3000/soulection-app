@@ -36,6 +36,10 @@ import Foundation
 ///   seeking within the episode or switching episodes. The lock screen shows the
 ///   favorite and its next/previous buttons move through the playlist. Tapping a song
 ///   in an episode yourself, or another show starting, ends playlist mode.
+/// - Play next (like YouTube Music): swipe a song right in Up Next, an episode's tracklist
+///   or the app's Songs search and it plays as soon as the current song ends; the newest
+///   one goes first. Queued songs sit in Up Next under "Playing next" (swipe left to take
+///   one out). After them, the last one's show carries on (or Likes / History / Mixtape).
 enum FavoritesScript {
     static let source = #"""
         (function () {
@@ -318,6 +322,14 @@ enum FavoritesScript {
             '.sr-np-song.sr-now{background:rgba(255,255,255,.06)}',
             '.sr-np-song.sr-now .sr-np-song-name{color:#fff;font-weight:600}',
             '.sr-np-song .sr-heart{font-size:22px;padding:10px;flex:none}',
+            // Play next: the row slides with the finger and shows what letting go will do.
+            '.sr-swiping{position:relative;z-index:1}',
+            '.sr-swiping::before{position:absolute;top:50%;transform:translateY(-50%);font-family:' + FONT + ';font-size:13px;font-weight:600;white-space:nowrap;color:' + MUTED + ';pointer-events:none}',
+            '.sr-swiping[data-sr-swipe="right"]::before{content:"Play next";right:100%;padding-right:14px}',
+            '.sr-swiping[data-sr-swipe="left"]::before{content:"Remove";left:100%;padding-left:14px}',
+            '.sr-swiping.sr-swipe-armed::before{color:#fff}',
+            '.sr-np-q-head{margin:10px 8px 2px;font-size:12px;line-height:16px;font-weight:600;color:' + MUTED + ';text-transform:none}',
+            '.sr-np-q-note{margin:6px 8px 0;font-size:12px;line-height:16px;color:' + MUTED + '}',
             '.sr-np-song-name .sr-bars{margin:0 7px 0 0;vertical-align:-1px;color:#fff}',
             '.sr-fade-in{animation:sr-fade-in .2s ease both}',
             '.sr-fade-out{transition:opacity .18s ease;opacity:0}',
@@ -629,6 +641,8 @@ enum FavoritesScript {
           }
           function sourceList(source) { return source === 'history' ? history : favorites; }
           function lookup(source, id) {
+            // Songs added with Play next (any list can hold them).
+            if (playlist && playlist.extra && Object.prototype.hasOwnProperty.call(playlist.extra, id)) return playlist.extra[id];
             if (source === 'history') return historyById(id);
             if (source === 'mixtape') {
               var items = (playlist && playlist.items) || [];
@@ -956,6 +970,12 @@ enum FavoritesScript {
               if (typeof path !== 'string' || !/^\/episodes\/[^/?#]+$/.test(path)) return;
               resumeShow({ path: path, t: Math.max(0, +t || 0) + 3 });
             },
+            // Songs search (the app): Play next.
+            playNext: function (s) {
+              if (!s || typeof s !== 'object') return;
+              playNext({ song: String(s.song || ''), artist: String(s.artist || ''), show: String(s.show || ''), cover: String(s.cover || ''),
+                episodeURL: s.path, start: Math.max(0, +s.start || 0), end: s.end == null ? null : +s.end });
+            },
             // The tracklist on screen (an episode page), for the app's Songs search.
             pageTracklist: function () {
               var path = episodePath();
@@ -1258,7 +1278,12 @@ enum FavoritesScript {
             rows.forEach(function (r, i) {
               if (!r.row.hasAttribute('data-sr-row')) r.row.setAttribute('data-sr-row', '');
               var b = r.songCell.querySelector(':scope > .sr-heart');
-              if (r.vo) { if (b) b.remove(); return; }
+              if (r.vo) {
+                if (b) b.remove();
+                var vpn = r.songCell.querySelector(':scope > .sr-pn-btn');
+                if (vpn) vpn.remove();
+                return;
+              }
               if (!b) {
                 b = heartButton('sr-heart-row');
                 b.addEventListener('click', function (e) {
@@ -1279,6 +1304,26 @@ enum FavoritesScript {
                 });
               }
               if (!r.songCell.classList.contains('sr-song-cell')) r.songCell.classList.add('sr-song-cell');
+              // Play next: swipe the row right; VoiceOver and keyboards get a hidden button.
+              if (!r.row.__srSwipe) {
+                r.row.__srSwipe = true;
+                rowSwipe(r.row, null, function (row, dir) { return dir === 'right' && !!pageRowItem(row); },
+                  function (row) { playNext(pageRowItem(row)); });
+              }
+              var pn = r.songCell.querySelector(':scope > .sr-pn-btn');
+              if (!pn) {
+                pn = el('button', 'sr-vh sr-pn-btn');
+                pn.type = 'button';
+                pn.addEventListener('click', function (e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  var row = pn.closest('.col-span-full.grid');
+                  if (row) playNext(pageRowItem(row));
+                });
+                r.songCell.appendChild(pn);
+              }
+              var pnLabel = 'Play ' + r.song + ' next';
+              if (pn.textContent !== pnLabel) pn.textContent = pnLabel;
               if (b !== r.songCell.lastElementChild) r.songCell.appendChild(b); // keep it after the song
               setHeart(b, !!byId(favId(path, r.start)), r.song);
             });
@@ -1748,7 +1793,7 @@ enum FavoritesScript {
                   pos = ids.length - 1;
                 } else if (ids.length > 2000) return;
                 last = { kind: 'list', source: playlist.source, mode: playlist.mode, ids: ids, pos: pos, items: items,
-                  song: cur, t: Math.floor(st.t), d: Math.floor(st.duration || 0) };
+                  extra: playlist.extra || null, song: cur, t: Math.floor(st.t), d: Math.floor(st.duration || 0) };
               } else {
                 var path = playingShowPath(st);
                 if (!path) return;
@@ -1791,7 +1836,7 @@ enum FavoritesScript {
               if (!ok) return showToast("Couldn't pick it back up. Try again in a moment.");
               if (l.kind !== 'list') return;
               // Back into the playlist, at this song (it seeks to where you were).
-              playlist = { ids: l.ids.slice(), items: l.items ? l.items.slice() : undefined, pos: l.pos, mode: l.mode, source: l.source, current: null, resumeAt: l.t };
+              playlist = { ids: l.ids.slice(), items: l.items ? l.items.slice() : undefined, extra: l.extra || undefined, pos: l.pos, mode: l.mode, source: l.source, current: null, resumeAt: l.t };
               if (l.source === 'mixtape' && !lookup('mixtape', l.ids[l.pos])) { playlist.items = [l.song]; playlist.ids = [l.song.id]; playlist.pos = 0; }
               playCurrent();
               if (l.source === 'mixtape') { renderTape(); prefetchMix(); }
@@ -2435,7 +2480,7 @@ enum FavoritesScript {
               [CASSETTE, 'Mixtape', 'Plays random songs from random shows, nonstop. Each song goes into your Likes, even if you skip it, and into History once it plays. You can remove any you don’t want.'],
               [MOON, 'Sleep timer', 'Turns the music down slowly and stops it after a set time, or at the end of a song or show.'],
               [NOTE, 'New show alerts', 'You get a notification when a new show is out. For it to work while the app is closed, keep Background App Refresh on (Settings → General) and leave the app in the app switcher instead of swiping it away.'],
-              [PLAYBIG, 'Big player', 'Tap or swipe up on the player at the bottom to see big art and controls. Tap Up Next for the songs coming up. Swipe the player at the bottom left or right to skip songs.'],
+              [PLAYBIG, 'Big player', 'Tap or swipe up on the player at the bottom to see big art and controls. Tap Up Next for the songs coming up. Swipe the player at the bottom left or right to skip songs. Swipe a song right (in Up Next, a show\'s songs or Songs search) to play it next.'],
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],
@@ -4053,7 +4098,9 @@ enum FavoritesScript {
               var heart = e.target.closest && e.target.closest('.sr-heart');
               var go = e.target.closest && e.target.closest('.sr-np-song-go');
               var row = e.target.closest && e.target.closest('.sr-np-song');
-              if (!row) return;
+              if (!row || row.hasAttribute('data-swiped')) return;
+              if (e.target.closest('.sr-pn-btn')) { upNextSwipe(row, 'right'); return; }
+              if (e.target.closest('.sr-unq-btn')) { upNextSwipe(row, 'left'); return; }
               if (row.hasAttribute('data-q')) {
                 var q = +row.getAttribute('data-q');
                 var rows = queueRows(), item = null;
@@ -4078,6 +4125,12 @@ enum FavoritesScript {
               if (!go) return;
               playSongInShow(+row.getAttribute('data-i'));
             });
+            // Swipe a song right to play it next; swipe a queued one left to take it out.
+            rowSwipe(fp.songsList, '.sr-np-song', function (row, dir) {
+              if (row.classList.contains('sr-now')) return false;
+              if (dir === 'left') return row.classList.contains('sr-queued');
+              return !!upNextItem(row);
+            }, upNextSwipe);
             attachScrub();
             attachPlayerDrag();
           }
@@ -4111,7 +4164,7 @@ enum FavoritesScript {
             }
           }
           // In Likes, History or Mixtape: the songs coming up in that list.
-          var SOURCE_NAMES = { favorites: 'Likes', history: 'History', mixtape: 'Mixtape' };
+          var SOURCE_NAMES = { favorites: 'Likes', history: 'History', mixtape: 'Mixtape', queue: 'Play next' };
           function queueRows() {
             var rows = [];
             if (!playlist || !playlist.current) return rows;
@@ -4122,27 +4175,48 @@ enum FavoritesScript {
             if (playlist.source === 'mixtape' && mixNextItem && playlist.pos >= playlist.ids.length - 1) rows.push({ pos: -1, f: mixNextItem });
             return rows;
           }
+          function isQueued(f) { return !!(f && f.queued && playlist && playlist.extra && playlist.extra[f.id] === f); }
           function renderQueue(force) {
             var rows = queueRows();
-            var key = 'q|' + playlist.source + '|' + playlist.pos + '|' + rows.length + '|' + isPaused() + '|' + favorites.length + '|' + (mixNextItem ? mixNextItem.id : '');
+            var key = 'q|' + playlist.source + '|' + playlist.pos + '|' + playlist.ids.slice(playlist.pos, playlist.pos + 8).join(',') + '|' + rows.length + '|' + isPaused() + '|' + favorites.length + '|' + (mixNextItem ? mixNextItem.id : '');
             if (!force && fp.songsList.__key === key) return;
             fp.songsList.__key = key;
             var img = fp.songs.querySelector('.sr-np-songs-head img');
             var cover = bigCover((playlist.current && playlist.current.cover) || '');
             if (cover && img.getAttribute('src') !== cover) img.src = cover;
             var later = Math.max(0, rows.length - 1);
-            fp.songs.querySelector('.sr-np-songs-title').innerHTML = 'Up Next<small>From ' + esc(SOURCE_NAMES[playlist.source] || 'your list') + (playlist.source === 'mixtape' ? '' : ' · ' + later + (later === 1 ? ' song' : ' songs') + ' after this one') + '</small>';
-            fp.songsList.innerHTML = rows.map(function (r, n) {
+            var queueOnly = playlist.source === 'queue';
+            var sub = queueOnly
+              ? (later ? later + (later === 1 ? ' song' : ' songs') + ' after this one' : 'Nothing queued after this one')
+              : 'From ' + esc(SOURCE_NAMES[playlist.source] || 'your list') + (playlist.source === 'mixtape' ? '' : ' · ' + later + (later === 1 ? ' song' : ' songs') + ' after this one');
+            fp.songs.querySelector('.sr-np-songs-title').innerHTML = 'Up Next<small>' + sub + '</small>';
+            var html = '', inQueued = false, sawQueued = false;
+            rows.forEach(function (r, n) {
               var g = r.f, now = n === 0;
+              var queued = !now && isQueued(g);
+              // Songs added with Play next sit under their own heading, then the list carries on.
+              if (queued && !inQueued) html += '<div class="sr-np-q-head" role="heading" aria-level="3">Playing next</div>';
+              if (!now && !queued && sawQueued && inQueued) html += '<div class="sr-np-q-head" role="heading" aria-level="3">Then from ' + esc(SOURCE_NAMES[playlist.source] || 'your list') + '</div>';
+              inQueued = queued;
+              if (queued) sawQueued = true;
               var on = !!byId(g.id);
               var showName = (g.show || '').split(' | ')[0];
-              return '<div class="sr-np-song' + (now ? ' sr-now' : '') + '" data-q="' + r.pos + '">' +
+              html += '<div class="sr-np-song' + (now ? ' sr-now' : '') + (queued ? ' sr-queued' : '') + '" data-q="' + r.pos + '">' +
                 '<button type="button" class="sr-np-song-go"' + (now ? ' aria-current="true"' : '') + ' aria-label="' + esc(g.song + (g.artist ? ' by ' + g.artist : '') + ', ' + showName + (now ? ', playing now' : '')) + '">' +
                   '<span class="sr-np-song-t">' + esc(showName.replace(/^Show /, '')) + '</span>' +
                   '<span><span class="sr-np-song-name">' + (now && !isPaused() ? BARS : '') + esc(g.song) + '</span>' +
                   (g.artist ? '<span class="sr-np-song-artist">' + esc(g.artist) + '</span>' : '') + '</span>' +
-                '</button><button type="button" class="sr-heart" aria-pressed="' + on + '" aria-label="' + esc((on ? 'Unlike ' : 'Like ') + g.song) + '">' + HEART + '</button></div>';
-            }).join('');
+                '</button>' +
+                (now ? '' : '<button type="button" class="sr-vh sr-pn-btn">' + esc('Play ' + g.song + ' next') + '</button>') +
+                (queued ? '<button type="button" class="sr-vh sr-unq-btn">' + esc('Remove ' + g.song + ' from Playing next') + '</button>' : '') +
+                '<button type="button" class="sr-heart" aria-pressed="' + on + '" aria-label="' + esc((on ? 'Unlike ' : 'Like ') + g.song) + '">' + HEART + '</button></div>';
+            });
+            // After the queue, the last song's show carries on.
+            if (queueOnly && rows.length) {
+              var lastShow = (rows[rows.length - 1].f.show || '').split(' | ')[0];
+              if (lastShow) html += '<div class="sr-np-q-note">Then ' + esc(lastShow) + ' carries on.</div>';
+            }
+            fp.songsList.innerHTML = html;
           }
           function renderSongsList(force) {
             if (playlist && playlist.current) return renderQueue(force);
@@ -4175,7 +4249,7 @@ enum FavoritesScript {
                   '<span class="sr-np-song-t">' + esc(clock(t.start)) + '</span>' +
                   '<span><span class="sr-np-song-name">' + (now && !isPaused() ? BARS : '') + esc(name) + '</span>' +
                   (who ? '<span class="sr-np-song-artist">' + esc(who) + '</span>' : '') + '</span>' +
-                '</button>' + heart + '</div>';
+                '</button>' + (now || !f ? '' : '<button type="button" class="sr-vh sr-pn-btn">' + esc('Play ' + name + ' next') + '</button>') + heart + '</div>';
             }).join('');
           }
           // Jumps to a song in the show that's playing. Picking a song yourself leaves Likes,
@@ -4824,6 +4898,179 @@ enum FavoritesScript {
             schedule();
           }
 
+          // ---------------------------------------------------------------------------
+          // Play next, like YouTube Music: a song swiped right plays as soon as the current
+          // song ends, the newest one first. It goes into the list that's playing (Likes,
+          // History, Mixtape) right after the current song. Playing a show, the show's current
+          // song becomes the start of a small "Play next" list; when its songs are done, the
+          // last one's show simply carries on.
+          // ---------------------------------------------------------------------------
+          // The song playing now in a show, as a list item (voice-overs too; a show without a
+          // tracklist counts as one long song).
+          function showNowItem() {
+            var st = npState();
+            if (!st) return null;
+            var path = st.episodeURL || playingShowPath(st);
+            if (!path || !st.number) return null;
+            var show = st.show || ('Show #' + st.number);
+            var tracks = st.tracks || [];
+            var t = st.index != null && st.index >= 0 ? tracks[st.index] : null;
+            if (!t) return { id: favId(path, 0), song: show, artist: '', show: show, episodeURL: path, cover: st.cover || '', start: 0, end: null };
+            var next = tracks[st.index + 1];
+            return {
+              id: favId(path, t.start), song: t.title || t.artist || show, artist: t.title ? (t.artist || '') : '', show: show,
+              episodeURL: path, cover: st.cover || '', start: t.start, end: next ? next.start : null
+            };
+          }
+          // Turns the show that's playing into a "Play next" list, without touching the music.
+          function adoptShow() {
+            var cur = showNowItem();
+            if (!cur) return false;
+            playlist = { ids: [cur.id], pos: 0, mode: 'order', source: 'queue', extra: {}, current: cur };
+            playlist.extra[cur.id] = cur;
+            if (direct && direct.number === showNumber(cur.show)) direct.id = cur.id;
+            var n = np();
+            if (n) {
+              n.setPlaylist({ next: nextFavorite, previous: previousFavorite });
+              n.setOverride({ title: cur.song, artist: cur.artist, album: cur.show, artwork: cur.cover });
+            }
+            return true;
+          }
+          function playNext(item) {
+            if (!item || typeof item.episodeURL !== 'string' || !/^\/episodes\/[^/?#]+$/.test(item.episodeURL) || !(item.start >= 0)) return;
+            var q = {};
+            for (var k in item) q[k] = item[k];
+            q.id = favId(q.episodeURL, q.start);
+            q.queued = true;
+            delete q.favoritedAt;
+            var st = npState();
+            var somethingOn = st && st.number && (st.paused === false || st.t > 0);
+            if ((!playlist || !playlist.current) && !(somethingOn && adoptShow())) {
+              // Nothing playing: it just plays.
+              endPlaylist(false, true);
+              playlist = { ids: [q.id], pos: 0, mode: 'order', source: 'queue', extra: {}, current: null };
+              playlist.extra[q.id] = q;
+              playCurrent();
+              showToast('Playing ' + q.song + '.');
+              return;
+            }
+            if (playlist.current && playlist.current.id === q.id) { showToast(q.song + ' is playing now.'); return; }
+            // Already coming up later: it moves up instead of playing twice.
+            for (var i = playlist.ids.length - 1; i > playlist.pos; i--) if (playlist.ids[i] === q.id) playlist.ids.splice(i, 1);
+            if (mixNextItem && mixNextItem.id === q.id) prefetchMix();
+            playlist.extra = playlist.extra || {};
+            playlist.extra[q.id] = q;
+            playlist.ids.splice(playlist.pos + 1, 0, q.id);
+            showToast('Playing next: ' + q.song + (q.artist ? ' by ' + q.artist : ''));
+            afterQueueChange();
+          }
+          function removeQueuedAt(pos) {
+            if (!playlist || !(pos > playlist.pos) || pos >= playlist.ids.length) return;
+            var id = playlist.ids[pos];
+            var f = lookup(playlist.source, id);
+            playlist.ids.splice(pos, 1);
+            if (playlist.extra && playlist.ids.indexOf(id) < 0) delete playlist.extra[id];
+            if (f) showToast('Removed ' + f.song + ' from Playing next.');
+            afterQueueChange();
+          }
+          function afterQueueChange() {
+            if (fp && fp.root.classList.contains('sr-np-songs-open')) renderSongs(true);
+            renderPlayer();
+            schedule();
+          }
+          // The song on an episode page's tracklist row, as a list item (null for a voice-over).
+          function pageRowItem(rowEl) {
+            var path = episodePath();
+            if (!path) return null;
+            var rows = pageRows();
+            for (var i = 0; i < rows.length; i++) {
+              if (rows[i].row !== rowEl) continue;
+              if (rows[i].vo) return null;
+              var meta = pageEpisodeInfo();
+              var next = rows[i + 1] || null;
+              return { id: favId(path, rows[i].start), song: rows[i].song, artist: rows[i].artist, show: meta.show,
+                episodeURL: path, cover: meta.cover, start: rows[i].start, end: next ? next.start : null };
+            }
+            return null;
+          }
+          // The song on an Up Next row.
+          function upNextItem(row) {
+            if (row.hasAttribute('data-q')) {
+              var q = +row.getAttribute('data-q'), item = null;
+              queueRows().forEach(function (r) { if (r.pos === q) item = r.f; });
+              return item;
+            }
+            return songRowFavorite(+row.getAttribute('data-i'));
+          }
+          function upNextSwipe(row, dir) {
+            if (dir === 'left') return removeQueuedAt(+row.getAttribute('data-q'));
+            playNext(upNextItem(row));
+          }
+          // Sideways swipes on rows (one row element, or rows found by `selector` inside it):
+          // the row follows the finger; let go past about a third of the way (or 110 px) and
+          // `act(row, dir)` runs. `can(row, dir)` says which way a row may go. Up and down
+          // stay normal scrolling.
+          function rowSwipe(box, selector, can, act) {
+            var row = null, x0 = 0, y0 = 0, dx = 0, mode = null, dir = null;
+            function reset(r) {
+              r.style.transition = 'transform .2s ease';
+              r.style.transform = '';
+              setTimeout(function () {
+                r.classList.remove('sr-swiping', 'sr-swipe-armed');
+                r.removeAttribute('data-sr-swipe');
+                r.style.transition = '';
+              }, 220);
+              setTimeout(function () { r.removeAttribute('data-swiped'); }, 400);
+            }
+            box.addEventListener('touchstart', function (e) {
+              row = null; mode = null;
+              if (e.touches.length !== 1) return;
+              var r = selector ? (e.target.closest && e.target.closest(selector)) : box;
+              if (!r || !box.contains(r)) return;
+              // The left edge is iOS's swipe back.
+              if (e.touches[0].clientX < 24) return;
+              row = r; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0;
+            }, { passive: true });
+            box.addEventListener('touchmove', function (e) {
+              if (!row) return;
+              var ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+              if (!mode) {
+                // Mostly sideways so far: keep the page from starting to scroll meanwhile.
+                if (Math.abs(ddx) > Math.abs(ddy) && e.cancelable) e.preventDefault();
+                if (Math.abs(ddx) < 10 && Math.abs(ddy) < 10) return;
+                dir = ddx > 0 ? 'right' : 'left';
+                mode = Math.abs(ddx) > Math.abs(ddy) * 1.3 && can(row, dir) ? 'swipe' : 'other';
+                if (mode !== 'swipe') { row = null; return; }
+                row.style.transition = 'none';
+                row.setAttribute('data-sr-swipe', dir);
+                row.setAttribute('data-swiped', '1');
+                row.classList.add('sr-swiping');
+              }
+              e.preventDefault();
+              e.stopPropagation();
+              var d = dir === 'right' ? Math.max(0, ddx) : Math.min(0, ddx);
+              var limit = Math.min(110, row.offsetWidth * 0.33);
+              // Past the point it would act, it moves more slowly (it's "armed").
+              var a = Math.abs(d);
+              dx = (a > limit ? limit + (a - limit) * 0.35 : a) * (d < 0 ? -1 : 1);
+              row.classList.toggle('sr-swipe-armed', a > limit);
+              row.style.transform = 'translate3d(' + dx + 'px,0,0)';
+            }, { passive: false });
+            box.addEventListener('touchend', function () {
+              if (!row || mode !== 'swipe') { row = null; return; }
+              var r = row, go = r.classList.contains('sr-swipe-armed');
+              row = null;
+              reset(r);
+              if (go) act(r, dir);
+            });
+            box.addEventListener('touchcancel', function () { if (row && mode === 'swipe') reset(row); row = null; });
+            // A swipe never counts as a tap.
+            box.addEventListener('click', function (e) {
+              var r = selector ? (e.target.closest && e.target.closest(selector)) : box;
+              if (r && r.hasAttribute('data-swiped')) { e.preventDefault(); e.stopPropagation(); }
+            }, true);
+          }
+
           function playCurrent() {
             cancelShowSwitch();
             var f = null;
@@ -4845,7 +5092,8 @@ enum FavoritesScript {
             var previous = playlist.current;
             playlist.current = f;
             beginStarting();
-            if (playlist.source === 'mixtape') { mixtapeLike(f); renderTape(); }
+            // Mixtape songs go into Likes; songs you queued with Play next don't.
+            if (playlist.source === 'mixtape') { if (!f.queued) mixtapeLike(f); renderTape(); }
             var n = np();
             if (n) {
               n.setPlaylist({ next: nextFavorite, previous: previousFavorite });
@@ -5308,7 +5556,11 @@ enum FavoritesScript {
             if (sleep && sleep.type !== 'time') return sleepNow();
             if (playlist.source === 'mixtape' && playlist.pos >= playlist.ids.length - 1) return mixtapeAdvance();
             playlist.pos++;
-            if (playlist.pos >= playlist.ids.length) return endPlaylist(true);
+            if (playlist.pos >= playlist.ids.length) {
+              // Play next is done: the last song's show carries on.
+              if (playlist.source === 'queue') return leavePlaylistKeepPlaying();
+              return endPlaylist(true);
+            }
             playCurrent();
           }
 

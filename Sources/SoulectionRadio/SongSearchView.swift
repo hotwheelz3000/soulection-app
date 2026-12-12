@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Songs search: finds a song or artist across the tracklists of every show you've opened or
 /// played, and plays that show from that song. A native sheet, so on iOS 26 it's real Liquid
@@ -7,6 +8,8 @@ struct SongSearchView: View {
     let enhance: Enhance
     @State private var query = ""
     @State private var results: [SongResult] = []
+    /// The song just queued with Play next, shown for a moment at the bottom.
+    @State private var queued: String?
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -25,6 +28,16 @@ struct SongSearchView: View {
                         Button { enhance.play(result) } label: { row(result) }
                             .listRowBackground(Color.clear)
                             .accessibilityHint("Plays \(result.show) from this song")
+                            // Swipe right: Play next (VoiceOver lists it as an action).
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    enhance.playNext(result)
+                                    queued = result.song
+                                } label: {
+                                    Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                }
+                                .tint(Theme.progressRGB.color)
+                            }
                     }
                 }
             }
@@ -39,6 +52,27 @@ struct SongSearchView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+        .overlay(alignment: .bottom) {
+            if let queued {
+                Text("Playing next: \(queued)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: .capsule)
+                    .padding(.bottom, 16)
+                    .padding(.horizontal, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: queued)
+        .task(id: queued) {
+            guard let current = queued else { return }
+            UIAccessibility.post(notification: .announcement, argument: "Playing next: \(current)")
+            try? await Task.sleep(for: .seconds(2))
+            if queued == current { queued = nil }
         }
         .tint(.white)
         .presentationDetents([.large])
