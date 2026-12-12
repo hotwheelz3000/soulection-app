@@ -13,6 +13,8 @@ import AppCore
 ///   search finds a song or artist across all of them (the Rust core's search index) and
 ///   plays that show from that song.
 /// - Glass: tells the page whether "Reduce Transparency" is on, so the glass turns solid.
+/// - Smart Mixtape: picks songs related to your Likes (the Rust core's SmartMix) from the same
+///   tracklists; the page asks with "smartPick" and gets the answer back.
 @MainActor
 @Observable
 final class Enhance {
@@ -97,6 +99,24 @@ final class Enhance {
         webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 
+    /// Smart Mixtape asked for a song: pick it (Rust) and answer the page.
+    func smartPick(_ body: [String: Any]) {
+        guard let id = (body["id"] as? NSNumber)?.intValue else { return }
+        let likes = (body["likes"] as? [[String: Any]] ?? []).prefix(5000)
+        let artists = likes.compactMap { $0["artist"] as? String }.filter { !$0.isEmpty }
+        let likedIDs = likes.compactMap { $0["id"] as? String }
+        let recent = (body["recent"] as? [String] ?? []).prefix(2000)
+        let avoid = body["avoid"] as? String ?? ""
+        var answer = "null"
+        if let pick = library.smartPick(likedArtists: artists, skip: likedIDs + recent, avoid: avoid),
+           let data = try? JSONSerialization.data(withJSONObject: ["path": pick.path, "start": pick.start]),
+           let json = String(data: data, encoding: .utf8)
+        {
+            answer = json
+        }
+        webView?.evaluateJavaScript("window.__soulectionFavorites && window.__soulectionFavorites.smartPicked(\(id), \(answer));", completionHandler: nil)
+    }
+
     /// Plays the song as soon as the current song ends (the sheet stays open).
     func playNext(_ result: SongResult) {
         var song: [String: Any] = [
@@ -125,6 +145,11 @@ struct ShowColors: Equatable, Sendable {
     static func find(in data: Data) async -> ShowColors? {
         #if canImport(AppCore)
         return await Task.detached(priority: .utility) { () -> ShowColors? in
+            if let swatches = try? coverSwatches(bytes: data, count: 6), !swatches.isEmpty {
+                return pick(swatches: swatches.map {
+                    (rgb: Theme.RGB(Int($0.rgb.r), Int($0.rgb.g), Int($0.rgb.b)), weight: $0.weight, chroma: $0.chroma, hue: $0.hue)
+                })
+            }
             guard let colors = try? imagePalette(bytes: data, count: 8), !colors.isEmpty else { return nil }
             return pick(colors.map { Theme.RGB(Int($0.r), Int($0.g), Int($0.b)) })
         }.value
@@ -133,6 +158,34 @@ struct ShowColors: Equatable, Sendable {
         #endif
     }
 
+    /// Sharper colors, from the cover's colors as the eye sees them (biggest first, white text
+    /// and near-black edges left out): the background is a deep tint of the biggest colorful
+    /// one; the accent is the most colorful of a different color family (more than 60° of hue
+    /// away), or else the background's own color, lightened until it stands out at 3:1.
+    static func pick(swatches: [(rgb: Theme.RGB, weight: Double, chroma: Double, hue: Double)]) -> ShowColors? {
+        guard !swatches.isEmpty else { return nil }
+        let colorful = swatches.filter { $0.chroma > 0.04 }
+        guard let base = colorful.first else {
+            return ShowColors(background: Theme.bgRGB, accent: Theme.progressRGB, link: Theme.readableLink(on: Theme.bgRGB))
+        }
+        let background = base.rgb.deepTint()
+        func hueGap(_ a: Double, _ b: Double) -> Double { let d = abs(a - b).truncatingRemainder(dividingBy: 360); return min(d, 360 - d) }
+        let others = colorful.filter { hueGap($0.hue, base.hue) > 60 }
+            .sorted { $0.chroma * $0.weight.squareRoot() > $1.chroma * $1.weight.squareRoot() }
+        var accent = Theme.progressRGB
+        search: for color in (others + colorful).map(\.rgb) {
+            for amount in stride(from: 0.0, through: 0.8, by: 0.1) {
+                let candidate = color.lightened(amount)
+                if candidate.contrast(with: background) >= 3 {
+                    accent = candidate
+                    break search
+                }
+            }
+        }
+        return ShowColors(background: background, accent: accent, link: Theme.readableLink(on: background))
+    }
+
+    /// The older way (a plain palette), used if the sharper one finds nothing.
     /// Background: a deep tint of the cover's main *colorful* color, not its most common one
     /// (on dark covers that's near-black, which made the app black). It keeps the color's hue
     /// and some of its richness and is made dark only to a set level (luminance about 0.02):
@@ -206,6 +259,7 @@ final class TrackLibrary {
     @ObservationIgnored private var songs: [String: SongResult] = [:]
     #if canImport(AppCore)
     @ObservationIgnored private var index = SearchIndex()
+    @ObservationIgnored private let mix = SmartMix()
     #endif
 
     private static var fileURL: URL? {
@@ -224,8 +278,11 @@ final class TrackLibrary {
     }
 
     /// Adds or updates a show's tracklist (ignored when nothing changed).
-    func add(_ show: TrackShow) {
+    /// `onlyIfNew`: from a show page Mixtape read in the background, kept only if the show
+    /// isn't known yet (the copies from the page on screen and the player win).
+    func add(_ show: TrackShow, onlyIfNew: Bool = false) {
         guard show.path.hasPrefix("/episodes/"), !show.tracks.isEmpty, shows[show.path] != show else { return }
+        if onlyIfNew && shows[show.path] != nil { return }
         shows[show.path] = show
         rebuild()
         save()
@@ -253,6 +310,7 @@ final class TrackLibrary {
         songs = [:]
         #if canImport(AppCore)
         index = SearchIndex()
+        mix.clear()
         #endif
         for show in shows.values {
             let ordered = show.tracks.sorted { $0.start < $1.start }
@@ -266,10 +324,24 @@ final class TrackLibrary {
                 songs[result.id] = result
                 #if canImport(AppCore)
                 index.add(id: result.id, text: "\(track.artist) \(track.song) \(show.title)")
+                mix.add(path: show.path, start: track.start, end: next?.start, artist: track.artist)
                 #endif
             }
         }
         showCount = shows.count
+    }
+
+    /// Smart Mixtape: a song related to these Likes (nil when there isn't enough yet).
+    func smartPick(likedArtists: [String], skip: [String], avoid: String) -> (path: String, start: Double)? {
+        #if canImport(AppCore)
+        guard let p = mix.pick(
+            likedArtists: likedArtists, skipIds: skip, avoidPath: avoid,
+            seed: UInt64.random(in: 1...UInt64.max), minShows: 20, minLikes: 10
+        ) else { return nil }
+        return (p.path, p.start)
+        #else
+        return nil
+        #endif
     }
 
     private func save() {
@@ -304,9 +376,11 @@ final class EnhanceBridge: NSObject, WKScriptMessageHandler {
         case "cover":
             if let url = body["url"] as? String { enhance.coverChanged(url) }
         case "show":
-            if let show = Self.show(from: body) { enhance.library.add(show) }
+            if let show = Self.show(from: body) { enhance.library.add(show, onlyIfNew: body["onlyIfNew"] as? Bool == true) }
         case "songSearch":
             enhance.searchOpen = true
+        case "smartPick":
+            enhance.smartPick(body)
         default:
             break
         }

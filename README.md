@@ -26,10 +26,12 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 - **Plays with the screen off,** and doesn't stop other audio when you open it.
 - **Lock screen and Dynamic Island** show the song, artist and cover; next / previous jump between songs in the show.
 - **Big player:** tap the player at the bottom, or swipe it up (from the player or its tab). Big artwork, a draggable progress bar, previous / play / next, a heart, the sleep timer and AirPlay. **Playing from** opens the show's page. Swipe down to close; if it's open when you leave the app, it's still open when you come back.
-- **Songs search:** in the Likes panel, tap **Songs** to find a song or artist in the tracklists of every show you've opened or played. Tap a result to play that show from that song.
+- **Songs search:** in the Likes panel, tap **Songs** to find a song or artist in the tracklists of every show you've opened or played (small typos still match). Tap a result to play that show from that song.
 - **Show colors and glass:** the whole app takes its colors from the playing show's cover (page, tracklists, outlines, players, progress bars; the blue times brighten to stay readable), and the top bar, the players, the Likes panel and messages are see-through glass. **Reduce Transparency** makes the glass solid.
 - **Up Next:** the songs coming up (in Likes, History or Mixtape) or the show's songs. Tap one to play it, or its heart to like it.
 - **Play next:** like YouTube Music, swipe a song right in Up Next, a show's song list or Songs search and it plays when the current song ends (newest first). Queued songs wait in Up Next under "Playing next"; swipe one left to take it out. Up Next keeps the rest of the show (or Likes / History / Mixtape) below them, and that picks up where it was afterwards. (VoiceOver gets a Play next button on each song.)
+- **Repeat:** the button right of Next in the big player: off, Repeat all (the show or list starts over), Repeat one (the song loops).
+- **Mixtape kinds:** press and hold the cassette for Random or Smart (songs related to your Likes, picked by the Rust core from the tracklists the app has seen).
 - **Swipe to skip:** swipe the mini player left for the next song, right for the one before. (VoiceOver gets Previous / Next buttons.) The back button in the big player restarts the song first, like Spotify.
 - **Where you left off:** after the app is closed, it opens with the last song in the mini player, paused at the same spot (Mixtape and playlists too). Tap play to carry on.
 - **Starting a show:** the Soulection logo spins in the play button until the sound starts.

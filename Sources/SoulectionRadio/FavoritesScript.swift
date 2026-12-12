@@ -8,8 +8,10 @@ import Foundation
 /// - Full player: tap or swipe up on the mini player for a Spotify-style full-screen
 ///   player (big cover, song, scrubber, previous/play/next, heart, sleep timer, AirPlay).
 ///   Play/pause is sent straight to the audio as well as through the site, so it's quick.
-/// - Mixtape: a cassette in the top bar plays random songs from random shows, endlessly;
-///   each song goes straight into Likes and History.
+/// - Mixtape: a cassette in the top bar plays songs nonstop; each goes straight into Likes and
+///   History. Press and hold it to choose Random (any show) or Smart (related to your Likes,
+///   picked by the app; random until it knows about 20 shows and 10 Likes).
+/// - Repeat (big player, right of Next): off, all (a show or list starts over) or one.
 /// - Sleep timer: a zZZ icon in the top bar that pulses while a timer runs. Fixed times run in the app (so they keep
 ///   going while locked); "End of song" and "End of show" follow playback here.
 /// - Dice: picks a random episode from the site's own show list (its database, or the shows
@@ -977,6 +979,8 @@ enum FavoritesScript {
               if (typeof path !== 'string' || !/^\/episodes\/[^/?#]+$/.test(path)) return;
               resumeShow({ path: path, t: Math.max(0, +t || 0) + 3 });
             },
+            // Smart Mixtape: the app's answer to askSmart().
+            smartPicked: function (id, pick) { smartPicked(id, pick); },
             // Songs search (the app): Play next.
             playNext: function (s) {
               if (!s || typeof s !== 'object') return;
@@ -2326,7 +2330,7 @@ enum FavoritesScript {
               help.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openHelp(); });
               attachLabel(tab, 'Likes');
               attachLabel(dice, 'Random show');
-              attachLabel(tape, 'Mixtape');
+              attachMixHold(tape);
               attachLabel(moon, 'Sleep timer');
               attachLabel(help, 'Help');
             }
@@ -2452,6 +2456,24 @@ enum FavoritesScript {
             // A long press only shows the label; it doesn't also press the button.
             btn.addEventListener('click', function (e) {
               if (tipShownFor === btn) { e.preventDefault(); e.stopImmediatePropagation(); tipShownFor = null; }
+            }, true);
+          }
+          // The cassette: a tap starts / stops Mixtape; press and hold to choose Random or Smart.
+          function attachMixHold(btn) {
+            var held = false, timer = null;
+            btn.setAttribute('title', 'Mixtape (press and hold to choose Random or Smart)');
+            btn.addEventListener('touchstart', function () {
+              held = false;
+              clearTimeout(timer);
+              timer = setTimeout(function () { held = true; chooseMixKind(btn); }, 450);
+            }, { passive: true });
+            var cancel = function () { clearTimeout(timer); };
+            btn.addEventListener('touchend', cancel);
+            btn.addEventListener('touchcancel', cancel);
+            btn.addEventListener('touchmove', cancel, { passive: true });
+            btn.addEventListener('contextmenu', function (e) { e.preventDefault(); chooseMixKind(btn); });
+            btn.addEventListener('click', function (e) {
+              if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); }
             }, true);
           }
           function showTip(btn, label) {
@@ -3661,6 +3683,7 @@ enum FavoritesScript {
               return fetch(path, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html');
                 var rows = pageRows(doc);
+                reportTracklist(path, doc, rows);
                 var picks = [];
                 for (var i = 0; i < rows.length - 1; i++) {
                   if (rows[i].vo) continue;
@@ -3689,10 +3712,111 @@ enum FavoritesScript {
               throw err;
             });
           }
+
+          // ---------------------------------------------------------------------------
+          // Mixtape kinds: Random (any song from any show) or Smart (songs related to your
+          // Likes, picked by the app's Rust core from the tracklists of every show it has
+          // seen; see Enhancements.swift). Smart needs enough to go on (about 20 shows and 10
+          // Likes); until then it plays random songs and says so.
+          // ---------------------------------------------------------------------------
+          var MIX_KIND_KEY = 'sr-mix-kind';
+          var mixKind = 'random';
+          try { mixKind = localStorage.getItem(MIX_KIND_KEY) === 'smart' ? 'smart' : 'random'; } catch (e) {}
+          var smartNoteShown = false;
+          function chooseMixKind(trigger) {
+            var mark = function (k) { return mixKind === k ? ' ✓' : ''; };
+            noteWithButtons('<div class="sr-note-title">Mixtape</div><div>Random plays songs from any show. Smart picks songs related to your Likes.</div>', [
+              ['Random' + mark('random'), function () { setMixKind('random'); }, SHUFFLE, 'Random Mixtape' + (mixKind === 'random' ? ', chosen' : '')],
+              ['Smart' + mark('smart'), function () { setMixKind('smart'); }, HEART, 'Smart Mixtape' + (mixKind === 'smart' ? ', chosen' : '')]
+            ]);
+          }
+          function setMixKind(k) {
+            mixKind = k;
+            try { localStorage.setItem(MIX_KIND_KEY, k); } catch (e) {}
+            smartNoteShown = false;
+            if (isMixtape()) { mixNext = null; mixNextItem = null; prefetchMix(); }
+            showToast((k === 'smart' ? 'Smart Mixtape' : 'Random Mixtape') + (isMixtape() ? ': from the next song.' : '. Tap the cassette to start.'));
+          }
+          // Asks the app for a Smart pick. Resolves with {path, start} or null (not enough yet).
+          var smartReqs = {}, smartReqId = 0;
+          function askSmart(avoid) {
+            return new Promise(function (resolve) {
+              var id = ++smartReqId;
+              smartReqs[id] = resolve;
+              var recent = history.slice(-300).map(function (h) { return h.id; });
+              if (playlist && playlist.ids) recent = recent.concat(playlist.ids.slice(-50));
+              try {
+                window.webkit.messageHandlers.soulectionEnhance.postMessage({
+                  op: 'smartPick', id: id,
+                  likes: favorites.slice(-2000).map(function (f) { return { id: f.id, artist: f.artist || '' }; }),
+                  recent: recent,
+                  avoid: avoid ? avoid.episodeURL || '' : ''
+                });
+              } catch (e) { delete smartReqs[id]; resolve(null); return; }
+              setTimeout(function () { if (smartReqs[id]) { delete smartReqs[id]; resolve(null); } }, 4000);
+            });
+          }
+          function smartPicked(id, pick) {
+            var r = smartReqs[id];
+            if (!r) return;
+            delete smartReqs[id];
+            r(pick && typeof pick.path === 'string' && /^\/episodes\/[^/?#]+$/.test(pick.path) ? pick : null);
+          }
+          function smartSong(avoid, tries) {
+            tries = tries || 0;
+            return askSmart(avoid).then(function (pick) {
+              if (!pick) {
+                if (!smartNoteShown) { smartNoteShown = true; showToast('Smart Mixtape needs a few more shows and Likes. Playing random songs for now.'); }
+                return randomSong(0, avoid);
+              }
+              return songFromPage(pick.path, pick.start).catch(function (err) {
+                if (tries < 3) return smartSong(avoid, tries + 1);
+                return randomSong(0, avoid);
+              });
+            });
+          }
+          function nextMixSong(avoid) { return mixKind === 'smart' ? smartSong(avoid) : randomSong(0, avoid); }
+          // Tells the app a show's tracklist (Songs search and Smart Mixtape learn from it).
+          function reportTracklist(path, doc, rows) {
+            try {
+              var h1 = doc.querySelector('#episode-card-header h1, main h1');
+              var img = doc.querySelector('#episode-card-header img');
+              var cover = img ? (img.getAttribute('src') || '') : '';
+              if (cover && cover.charAt(0) === '/') cover = location.origin + cover;
+              var number = showNumber(text(h1));
+              window.webkit.messageHandlers.soulectionEnhance.postMessage({
+                op: 'show', onlyIfNew: true, path: path, title: number ? 'Show #' + number : text(h1), cover: cover,
+                tracks: rows.filter(function (r) { return !r.vo; }).map(function (r) { return { start: r.start, artist: r.artist, song: r.song }; })
+              });
+            } catch (e) {}
+          }
+          // A song (the one starting at `start`) from a show's page, as a Mixtape item.
+          function songFromPage(path, start) {
+            return fetch(path, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var rows = pageRows(doc);
+              reportTracklist(path, doc, rows);
+              var i2 = -1;
+              for (var i = 0; i < rows.length; i++) if (Math.abs(rows[i].start - start) < 1.5) i2 = i;
+              if (i2 < 0 || rows[i2].vo || !rows[i2 + 1]) throw new Error('song not found');
+              var row = rows[i2];
+              var h1 = doc.querySelector('#episode-card-header h1, main h1');
+              var number = showNumber(text(h1));
+              if (!number) throw new Error('no show number');
+              var img = doc.querySelector('#episode-card-header img');
+              var cover = img ? (img.getAttribute('src') || '') : '';
+              if (cover && cover.charAt(0) === '/') cover = location.origin + cover;
+              episodeAudio[path] = soundcloudLink(doc);
+              return {
+                id: favId(path, row.start), song: row.song, artist: row.artist, show: 'Show #' + number,
+                episodeURL: path, cover: cover, start: row.start, end: rows[i2 + 1].start, favoritedAt: Date.now()
+              };
+            });
+          }
           var mixNextItem = null; // the prefetched song, once it's known
           function prefetchMix() {
             mixNextItem = null;
-            var p = mixNext = randomSong(0, playlist && playlist.current);
+            var p = mixNext = nextMixSong(playlist && playlist.current);
             p.then(function (item) { if (mixNext === p) mixNextItem = item; }).catch(function () {});
           }
           function toggleMixtape() {
@@ -3701,11 +3825,11 @@ enum FavoritesScript {
             tape.setAttribute('aria-busy', 'true');
             closeSheet();
             closePlayer();
-            randomSong().then(function (item) {
+            nextMixSong(null).then(function (item) {
               tape.removeAttribute('aria-busy');
               endPlaylist(false);
               playlist = { ids: [item.id], items: [item], pos: 0, mode: 'mixtape', source: 'mixtape', current: null };
-              showToast('Mixtape on. Each song goes into your Likes.');
+              showToast((mixKind === 'smart' ? 'Smart' : 'Random') + ' Mixtape on. Each song goes into your Likes.');
               playCurrent();
               prefetchMix();
             }).catch(function () {
@@ -3720,12 +3844,12 @@ enum FavoritesScript {
             mixAdvancing = true;
             var list = playlist;
             var now = list && list.current;
-            var pending = mixNext || randomSong(0, now);
+            var pending = mixNext || nextMixSong(now);
             mixNext = null;
             mixNextItem = null;
             pending.then(function (item) {
               // Never the show that's playing (it would just carry on in the same show).
-              if (now && showNumber(item.show) === showNumber(now.show)) return randomSong(0, now);
+              if (now && showNumber(item.show) === showNumber(now.show)) return nextMixSong(now);
               return item;
             }).then(function (item) {
               mixAdvancing = false;
