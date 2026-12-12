@@ -4215,8 +4215,15 @@ enum FavoritesScript {
           // big player closes; for that moment there's nothing to measure (an empty box at the
           // top), so the card keeps heading for the last spot instead of shrinking to the top.
           var lastMini = null;
+          // The mini player element, looked up again only every few frames (or when it's gone):
+          // finding it searches the page, too much to do on every frame of the animation.
+          var miniEl = null, miniAge = 0;
+          function animMini() {
+            if (!miniEl || !miniEl.isConnected || ++miniAge >= 4) { miniEl = playerCard(); miniAge = 0; }
+            return miniEl;
+          }
           function miniCard() {
-            var mini = playerCard();
+            var mini = fpAnim ? animMini() : playerCard();
             var W = window.innerWidth, H = window.innerHeight;
             var r = mini ? mini.getBoundingClientRect() : null;
             if (!r || !r.width || !r.height) return lastMini || { top: H - 120, left: 0, right: 0, bottom: 0, radius: 0 };
@@ -4248,7 +4255,7 @@ enum FavoritesScript {
             if (fly && fpClosing) {
               // The site swapped in a new mini player mid-close: it stays hidden until the card
               // lands on it (it fades in at the end, like the one it replaced).
-              var now = playerCard();
+              var now = animMini();
               // Measured only when the mini player really changed.
               if (now && fly.card && now !== fly.card && now.getBoundingClientRect().width) {
                 fly.card = now;
@@ -4432,7 +4439,7 @@ enum FavoritesScript {
             }
             fpV = velocity || 0;
             var last = performance.now();
-            var k = 900, c = 2 * Math.sqrt(k); // quick (about a third of a second), and settles straight into place (no bounce)
+            var k = 700, c = 2 * Math.sqrt(k); // quick (between a third and half a second), and settles straight into place (no bounce)
             function step(now) {
               var dt = Math.min(0.032, (now - last) / 1000);
               last = now;
