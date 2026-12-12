@@ -394,7 +394,10 @@ enum FavoritesScript {
             '.sr-row-flash{animation:sr-flash 1.8s ease}',
             '@keyframes sr-flash{0%,60%{background:rgba(255,255,255,.16)}100%{background:transparent}}',
             '.sr-bars{display:inline-flex;align-items:flex-end;gap:2px;width:12px;height:12px;margin-top:4px;flex:none;color:' + TEXT + '}',
-            '.sr-bars i{display:block;width:2.5px;height:100%;background:currentColor;border-radius:1px;transform-origin:bottom;animation:sr-bar 1s ease-in-out infinite}',
+            '.sr-bars i{display:block;width:2.5px;height:100%;background:currentColor;border-radius:1px;transform-origin:bottom;animation:sr-bar 1s ease-in-out infinite;will-change:transform}',
+            // The moving bars get a layer of their own, so they don't redraw the glass around them
+            // (Up Next's blur flickered in time with them).
+            '.sr-bars{transform:translateZ(0)}',
             '.sr-bars i:nth-child(2){animation-delay:-.4s}',
             '.sr-bars i:nth-child(3){animation-delay:-.7s}',
             '.sr-bars.sr-paused i{animation-play-state:paused}',
@@ -519,6 +522,10 @@ enum FavoritesScript {
             '.sr-np-times{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;line-height:16px;color:' + MUTED + ';font-variant-numeric:tabular-nums}',
             '.sr-np-controls{flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px}',
             '.sr-np-controls .sr-np-icon{font-size:36px;color:#fff}',
+            // Repeat (right) and an empty spot of the same size (left), so play stays centered.
+            '.sr-np-side{flex:none;width:40px;height:40px}',
+            '.sr-np-controls .sr-np-repeat{font-size:22px;padding:9px;color:' + MUTED + '}',
+            '.sr-np-controls .sr-np-repeat:not([data-mode="off"]){color:#fff}',
             '.sr-np-play{-webkit-appearance:none;appearance:none;width:72px;height:72px;border-radius:9999px;border:0;padding:0;margin:0;background:#fff;color:' + BG + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}',
             '.sr-np-play svg{width:34px;height:34px;display:block}',
             '.sr-np-extras{flex:none;display:flex;justify-content:space-between;padding-top:8px}',
@@ -2475,12 +2482,16 @@ enum FavoritesScript {
             return [
               [HOME, 'Back, Forward and Home', 'Top left, on every page: go back a page, forward again after going back, or straight to the home page.'],
               [HEART, 'Likes', 'The songs you liked and the songs you played. Play them in a row, search them, or tap a cover to open its show. Under History, Continue listening picks a show back up where you left it.'],
-              [HEART, 'Songs search', 'In Likes, tap Songs to find a song or artist in the tracklists of every show you’ve opened or played. Tap one and that show plays from that song.'],
+              [SEARCH, 'Songs search', 'In Likes, tap Songs to find a song or artist in the tracklists of every show you’ve opened or played. Small typos still find it. Tap a result to play its show from that song, or swipe it right to play it next.'],
               [DICE, 'Random show', 'Plays a random show from the start.'],
-              [CASSETTE, 'Mixtape', 'Plays random songs from random shows, nonstop. Each song goes into your Likes, even if you skip it, and into History once it plays. You can remove any you don’t want.'],
+              [CASSETTE, 'Mixtape', 'Nonstop songs from all over the shows. Press and hold the cassette to choose Random (any show) or Smart (songs related to your Likes, by artists you like and artists who play in the same shows; it gets better the more shows you play). Each song goes into your Likes and History; remove any you don’t want.'],
               [MOON, 'Sleep timer', 'Turns the music down slowly and stops it after a set time, or at the end of a song or show.'],
               [NOTE, 'New show alerts', 'You get a notification when a new show is out. For it to work while the app is closed, keep Background App Refresh on (Settings → General) and leave the app in the app switcher instead of swiping it away.'],
-              [PLAYBIG, 'Big player', 'Tap or swipe up on the player at the bottom to see big art and controls. Tap Up Next for the songs coming up. Swipe the player at the bottom left or right to skip songs. Swipe a song right (in Up Next, a show\'s songs or Songs search) to play it next.'],
+              [PLAYBIG, 'Big player', 'Tap or swipe up on the player at the bottom for big art and controls; swipe down to close. Swipe the player at the bottom left or right to skip songs. Tap Playing from to open the show, or AirPlay to play on a speaker or TV.'],
+              [NOTE, 'Up Next', 'In the big player, tap Up Next to see the songs coming up. Tap one to jump to it.'],
+              [NEXT, 'Play next', 'Swipe a song right (in Up Next, a show’s songs or Songs search) and it plays when the current song ends; the newest one goes first. They wait in Up Next under Playing next: swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.'],
+              [REPEAT, 'Repeat', 'The button right of Next: tap for Repeat all (a show starts over at its end, Likes and History after the last song), again for Repeat one (the song loops), again for off.'],
+              [PLAYBIG, 'Show colors', 'The app takes its colors from the playing show’s cover and changes smoothly with each show; text always stays easy to read. Turn on Reduce Transparency in Settings for solid panels instead of glass.'],
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],
@@ -3989,6 +4000,8 @@ enum FavoritesScript {
           var scrubbing = null; // {t} while dragging the progress bar
           var PREV = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>';
           var NEXT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>';
+          var REPEAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg>';
+          var REPEAT_ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/><path d="M11 10.5l1.5-1v5" stroke-width="1.8"/></svg>';
           var PLAYBIG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
           var PAUSEBIG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
           var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -4025,9 +4038,11 @@ enum FavoritesScript {
                 '<div class="sr-np-bar"><div class="sr-np-track"><div class="sr-np-fill"></div><div class="sr-np-knob"></div></div>' +
                   '<div class="sr-np-times"><span class="sr-np-elapsed">0:00</span><span class="sr-np-left">-0:00</span></div></div>' +
                 '<div class="sr-np-controls">' +
+                  '<span class="sr-np-side" aria-hidden="true"></span>' +
                   '<button type="button" class="sr-np-icon sr-np-prev" aria-label="Previous song">' + PREV + '</button>' +
                   '<button type="button" class="sr-np-play" aria-label="Play"></button>' +
                   '<button type="button" class="sr-np-icon sr-np-next" aria-label="Next song">' + NEXT + '</button>' +
+                  '<button type="button" class="sr-np-icon sr-np-side sr-np-repeat" aria-label="Repeat: off" data-mode="off">' + REPEAT + '</button>' +
                 '</div>' +
                 '<div class="sr-np-extras">' +
                   '<button type="button" class="sr-np-icon sr-np-airplay" aria-label="AirPlay">' + AIRPLAY + '</button>' +
@@ -4073,6 +4088,9 @@ enum FavoritesScript {
             fp.play.addEventListener('click', togglePlay);
             root.querySelector('.sr-np-prev').addEventListener('click', function () { previousSong(); });
             root.querySelector('.sr-np-next').addEventListener('click', nextSong);
+            fp.repeat = root.querySelector('.sr-np-repeat');
+            fp.repeat.addEventListener('click', cycleRepeat);
+            renderRepeat();
             fp.sleep.addEventListener('click', function () { openSleep(); });
             root.querySelector('.sr-np-airplay').addEventListener('click', function () { native({ op: 'airplay' }); });
             root.querySelector('.sr-np-more').addEventListener('click', function () {
@@ -4759,6 +4777,10 @@ enum FavoritesScript {
             }
             if (fp.root.classList.contains('sr-np-songs-open')) renderSongs();
             fp.sleep.setAttribute('aria-pressed', sleep ? 'true' : 'false');
+            renderRepeat();
+            // Under an open Up Next the progress bar and times are hidden: updating them would
+            // make the glass above redraw its blur (a flicker). They catch up when it closes.
+            if (fp.root.classList.contains('sr-np-songs-open') && fpP >= 0.99 && !fpAnim) return;
             var dur = st.duration || 0;
             var pos = scrubbing ? scrubbing.t : (st.t || 0);
             var frac = dur ? Math.min(1, Math.max(0, pos / dur)) : 0;
@@ -5140,8 +5162,11 @@ enum FavoritesScript {
             if (sameShow) {
               // Same episode: just seek, unless it's the very next song.
               arriving = { id: f.id, since: Date.now(), tries: 1 };
+              // If the player stalls after the jump (it can, after two jumps close together),
+              // press play again until it plays.
+              if (starting) starting.retry = function () { var k = np(); if (k && isPaused()) k.play(); };
               if (!(previous && previous.end != null && Math.abs(previous.end - f.start) < 1 && st.t != null && Math.abs(st.t - f.start) < 3)) {
-                n && n.seek(f.start);
+                seekAndPlay(f.start);
               }
               return;
             }
@@ -5271,6 +5296,7 @@ enum FavoritesScript {
           // What plays after the current song, if it's in another show (else nothing to load).
           function upcoming() {
             if (!playlist || !playlist.current) return null;
+            if (repeatMode === 'one') return null; // the same song comes round again
             if (sleep && sleep.type !== 'time') return null;
             var g = null;
             if (playlist.source === 'mixtape' && playlist.pos >= playlist.ids.length - 1) g = mixNextItem;
@@ -5585,13 +5611,94 @@ enum FavoritesScript {
             })();
           }
 
-          function nextFavorite() {
+          // ---------------------------------------------------------------------------
+          // Repeat, like YouTube Music: off, all (the show starts over at its end; Likes and
+          // History start over after the last song) or one (the song loops). Mixtape never
+          // ends, so "all" changes nothing there. Remembered between launches.
+          // ---------------------------------------------------------------------------
+          var REPEAT_KEY = 'sr-repeat';
+          var repeatMode = 'off';
+          try { repeatMode = localStorage.getItem(REPEAT_KEY) || 'off'; } catch (e) {}
+          if (['off', 'all', 'one'].indexOf(repeatMode) < 0) repeatMode = 'off';
+          var REPEAT_NAMES = { off: 'off', all: 'all', one: 'one' };
+          function cycleRepeat() {
+            repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+            try { localStorage.setItem(REPEAT_KEY, repeatMode); } catch (e) {}
+            rpt = null;
+            renderRepeat();
+            showToast(repeatMode === 'off' ? 'Repeat off.' : repeatMode === 'all'
+              ? (isMixtape() ? 'Repeat all (Mixtape keeps going on its own).' : 'Repeat all.')
+              : 'Repeat one: this song loops.');
+            schedule();
+          }
+          function renderRepeat() {
+            if (!fp || !fp.repeat) return;
+            var b = fp.repeat;
+            if (b.getAttribute('data-mode') === repeatMode) return;
+            b.setAttribute('data-mode', repeatMode);
+            b.setAttribute('aria-label', 'Repeat: ' + REPEAT_NAMES[repeatMode]);
+            b.innerHTML = repeatMode === 'one' ? REPEAT_ONE : REPEAT;
+          }
+          // The sleep timer's "End of song" / "End of show" wins over Repeat.
+          function sleepAtEnd() { return !!(sleep && sleep.type !== 'time'); }
+          // A jump to an earlier spot in the same show, made sure to play (the player can stall
+          // when it gets two jumps close together, and nothing would press play again).
+          function seekAndPlay(t) {
+            var n = np();
+            if (!n) return;
+            n.seek(t);
+            setTimeout(function () { var k = np(); if (k && isPaused()) k.play(); }, 900);
+          }
+          // Repeat while a show plays on its own (not Likes / History / Mixtape / Play next):
+          // "one" goes back to the start of the song when it ends; "all" back to the start of
+          // the show. A jump you make (skip, scrub, lock screen) just moves to that song.
+          var rpt = null, rptLast = null, rptTimer = null;
+          function followRepeat(st) {
+            if (playlist || repeatMode === 'off' || sleepAtEnd() || !st || st.t == null || st.paused !== false) { rptLast = null; return; }
+            var now = Date.now();
+            // A jump (yours or the app's): not the song ending.
+            var jumped = !rptLast || rptLast.url !== st.episodeURL || Math.abs(st.t - (rptLast.t + (now - rptLast.at) / 1000)) > 3;
+            rptLast = { url: st.episodeURL, t: st.t, at: now };
+            if (repeatMode === 'all') {
+              if (st.duration && st.t >= st.duration - 1.2 && !jumped) { rptLast = null; seekAndPlay(0); }
+              return;
+            }
+            var tracks = st.tracks || [];
+            if (!tracks.length) return;
+            if (jumped || !rpt || rpt.url !== st.episodeURL) {
+              var i = -1;
+              for (var j = 0; j < tracks.length; j++) if (tracks[j].start <= st.t + 0.5) i = j;
+              if (i < 0) { rpt = null; return; }
+              rpt = { url: st.episodeURL, start: tracks[i].start, end: tracks[i + 1] ? tracks[i + 1].start : (st.duration || null) };
+              return;
+            }
+            if (rpt.end == null) return;
+            var left = rpt.end - st.t;
+            if (left <= 0.4) { var back = rpt.start; rptLast = null; seekAndPlay(back); return; }
+            // Updates come about once a second; check again right at the end.
+            if (left < 2.5 && !rptTimer) rptTimer = setTimeout(function () { rptTimer = null; followRepeat(npState()); }, Math.max(0, (left - 0.3) * 1000));
+          }
+
+          // `auto`: the song reached its end (not Next, a skip or the lock screen).
+          function nextFavorite(auto) {
             if (!playlist) return;
             // Sleep timer set to "End of song" / "End of show": stop instead of moving on (in a
             // show's own list, "End of show" waits for the show to end).
             if (sleep && sleep.type !== 'time' && !(sleep.type === 'show' && playlist.source === 'queue')) return sleepNow();
+            // Repeat one: the song plays again from its start.
+            if (auto === true && repeatMode === 'one' && playlist.current && !sleepAtEnd()) {
+              var f = playlist.current;
+              arriving = { id: f.id, since: Date.now(), tries: 1, at: f.start };
+              seekAndPlay(f.start);
+              return;
+            }
             if (playlist.source === 'mixtape' && playlist.pos >= playlist.ids.length - 1) return mixtapeAdvance();
             playlist.pos++;
+            // Repeat all: back to the top of the list (a show's own list: the show from the start).
+            if (playlist.pos >= playlist.ids.length && auto === true && repeatMode === 'all' && !sleepAtEnd() && playlist.ids.length) {
+              playlist.pos = 0;
+              return playCurrent();
+            }
             if (playlist.pos >= playlist.ids.length) {
               // Play next is done: the last song's show carries on.
               if (playlist.source === 'queue') return leavePlaylistKeepPlaying();
@@ -5646,8 +5753,7 @@ enum FavoritesScript {
                 if (st && playingNumber === number && arriving.tries < 3) {
                   arriving.tries++;
                   arriving.since = Date.now();
-                  var n = np();
-                  n && n.seek(at);
+                  seekAndPlay(at);
                 } else if (arriving.tries >= 3 || Date.now() - arriving.since > 20000) {
                   switchFailed(f);
                 }
@@ -5668,7 +5774,7 @@ enum FavoritesScript {
               blending = true;
               native({ op: 'blendOut', seconds: Math.max(0.5, left - 0.4) });
             }
-            if (left <= 0.4) return nextFavorite();
+            if (left <= 0.4) return nextFavorite(true);
             // The next show is loaded well ahead, so a slow connection has time to get it ready.
             if (left < 90 && !st.paused) { prepareStandby(nextShow); ensureStandbyLoaded(); }
             // Playback updates arrive about once a second; check again right at the end.
@@ -5697,6 +5803,7 @@ enum FavoritesScript {
             renderLiveCard();
             if (readyCard && e.detail && e.detail.paused === false) hideReadyCard();
             followPlayback(e.detail);
+            followRepeat(e.detail);
             followListening(e.detail);
             followSleep(e.detail);
             renderPlayer();
