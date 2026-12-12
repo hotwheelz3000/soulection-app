@@ -102,6 +102,30 @@ enum Theme {
             return RGB(l(r), l(g), l(b))
         }
 
+        /// The same hue, with its richness kept between 35% and 65%, darkened to a set level
+        /// (luminance about 0.02, a deep tint that still shows) that keeps the muted text grey
+        /// at 4.5:1 or better.
+        func deepTint(luminance target: Double = 0.02) -> RGB {
+            let hi = Double(max(r, g, b)), lo = Double(min(r, g, b))
+            guard hi > 0 else { return Theme.bgRGB }
+            let sat = min(0.65, max(0.35, (hi - lo) / hi))
+            // Hue as the color's channel shape at full brightness, with saturation applied.
+            func shaped(_ v: Int) -> Double {
+                let unit = hi == lo ? 1 : (Double(v) - lo) / (hi - lo) // 0...1 within the color
+                return 1 - sat * (1 - unit)
+            }
+            let shape = (shaped(r), shaped(g), shaped(b))
+            // Find the brightness that gives the target luminance (luminance rises with it).
+            var low = 0.0, high = 1.0
+            for _ in 0..<20 {
+                let mid = (low + high) / 2
+                let c = RGB(Int((shape.0 * mid * 255).rounded()), Int((shape.1 * mid * 255).rounded()), Int((shape.2 * mid * 255).rounded()))
+                if c.luminance < target { low = mid } else { high = mid }
+            }
+            let tint = RGB(Int((shape.0 * low * 255).rounded()), Int((shape.1 * low * 255).rounded()), Int((shape.2 * low * 255).rounded()))
+            return tint.contrast(with: Theme.mutedRGB) >= 4.6 ? tint : Theme.bgRGB
+        }
+
         /// 0 for greys, up to 1 for pure colors.
         var saturation: Double {
             let hi = Double(max(r, g, b)), lo = Double(min(r, g, b))

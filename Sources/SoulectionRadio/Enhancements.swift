@@ -112,7 +112,7 @@ struct ShowColors: Equatable, Sendable {
     static func find(in data: Data) async -> ShowColors? {
         #if canImport(AppCore)
         return await Task.detached(priority: .utility) { () -> ShowColors? in
-            guard let colors = try? imagePalette(bytes: data, count: 6), !colors.isEmpty else { return nil }
+            guard let colors = try? imagePalette(bytes: data, count: 8), !colors.isEmpty else { return nil }
             return pick(colors.map { Theme.RGB(Int($0.r), Int($0.g), Int($0.b)) })
         }.value
         #else
@@ -120,18 +120,19 @@ struct ShowColors: Equatable, Sendable {
         #endif
     }
 
-    /// Background: the cover's main color, darkened until the muted text grey still reads at
-    /// 4.5:1 on it. Accent: the most colorful of the cover's colors, lightened until it stands
-    /// out from the background at 3:1; the site's orange when the cover is all greys.
+    /// Background: a deep tint of the cover's main *colorful* color, not its most common one
+    /// (on dark covers that's near-black, which made the app black). It keeps the color's hue
+    /// and some of its richness and is made dark only to a set level (luminance about 0.02):
+    /// dark enough that the muted text grey reads at 4.5:1 or better, light enough that the
+    /// tint shows (navy, plum, rust). A cover with no real color gets the usual dark grey.
+    /// Accent: the most colorful of the cover's colors, lightened until it stands out from the
+    /// background at 3:1; the site's orange when the cover is all greys.
     static func pick(_ colors: [Theme.RGB]) -> ShowColors? {
-        guard let main = colors.first else { return nil }
+        guard !colors.isEmpty else { return nil }
         var background = Theme.bgRGB
-        for step in stride(from: 1.0, through: 0.05, by: -0.05) {
-            let candidate = main.scaled(step)
-            if candidate.contrast(with: Theme.mutedRGB) >= 4.6 {
-                background = candidate
-                break
-            }
+        // The most common colors first (as the palette comes); the first with a real hue wins.
+        if let base = colors.prefix(5).first(where: { $0.saturation >= 0.25 && max($0.r, $0.g, $0.b) >= 40 }) {
+            background = base.deepTint()
         }
         var accent = Theme.progressRGB
         let colorful = colors.filter { $0.saturation > 0.3 }.sorted { $0.saturation > $1.saturation }

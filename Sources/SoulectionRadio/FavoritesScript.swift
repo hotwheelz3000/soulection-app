@@ -4206,13 +4206,18 @@ enum FavoritesScript {
           // it) and the big player's cover and controls fade in over the last stretch. Nothing
           // flies around inside it. Closing shrinks it back into the mini player.
           var fpFrom = null; // the mini player card: {top, left, right, bottom, radius}
+          // Where the mini player was last seen. The site can rebuild its mini player while the
+          // big player closes; for that moment there's nothing to measure (an empty box at the
+          // top), so the card keeps heading for the last spot instead of shrinking to the top.
+          var lastMini = null;
           function miniCard() {
             var mini = playerCard();
             var W = window.innerWidth, H = window.innerHeight;
-            if (!mini) return { top: H - 120, left: 0, right: 0, bottom: 0, radius: 0 };
-            var r = mini.getBoundingClientRect();
+            var r = mini ? mini.getBoundingClientRect() : null;
+            if (!r || !r.width || !r.height) return lastMini || { top: H - 120, left: 0, right: 0, bottom: 0, radius: 0 };
             var radius = parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0;
-            return { top: Math.max(0, r.top), left: Math.max(0, r.left), right: Math.max(0, W - r.right), bottom: Math.max(0, H - r.bottom), radius: radius };
+            lastMini = { top: Math.max(0, r.top), left: Math.max(0, r.left), right: Math.max(0, W - r.right), bottom: Math.max(0, H - r.bottom), radius: radius };
+            return lastMini;
           }
           // How far a drag travels to open fully: the mini player's top edge to the top.
           function playerTravel() { return Math.max(120, (fpFrom || miniCard()).top); }
@@ -4232,8 +4237,18 @@ enum FavoritesScript {
             // makes the phone lay the page out again, a second time in the same frame.
             if (!fpFrom || (fpClosing && p < 1)) fpFrom = miniCard();
             if (fly && fpClosing) {
+              // The site swapped in a new mini player mid-close: it stays hidden until the card
+              // lands on it (it fades in at the end, like the one it replaced).
+              var now = playerCard();
+              if (now && fly.card && now !== fly.card && now.getBoundingClientRect().width) {
+                fly.card = now;
+                fly.cardOpacity = now.style.opacity;
+                now.style.opacity = '0';
+                var nt = miniThumb();
+                if (nt) fly.thumb = nt;
+              }
               if (fly.thumb && fly.thumb.isConnected) { var tr = fly.thumb.getBoundingClientRect(); if (tr.width) fly.from = tr; }
-              if (fly.card && fly.card.isConnected) fly.dx = fly.card.getBoundingClientRect().left;
+              if (fly.card && fly.card.isConnected) { var cl = fly.card.getBoundingClientRect(); if (cl.width) fly.dx = cl.left; }
             }
             if (!fpTravel) fpTravel = playerTravel();
             var e = Math.max(0, Math.min(1, p)), k = 1 - e, c = fpFrom;
