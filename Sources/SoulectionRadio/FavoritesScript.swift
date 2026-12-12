@@ -4220,8 +4220,12 @@ enum FavoritesScript {
             var W = window.innerWidth, H = window.innerHeight;
             var r = mini ? mini.getBoundingClientRect() : null;
             if (!r || !r.width || !r.height) return lastMini || { top: H - 120, left: 0, right: 0, bottom: 0, radius: 0 };
-            var radius = parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0;
-            lastMini = { top: Math.max(0, r.top), left: Math.max(0, r.left), right: Math.max(0, W - r.right), bottom: Math.max(0, H - r.bottom), radius: radius };
+            var ms = getComputedStyle(mini);
+            var radius = parseFloat(ms.borderTopLeftRadius) || 0;
+            // Each corner as the mini player has it, so the card lands on its exact shape.
+            var radii = [ms.borderTopLeftRadius, ms.borderTopRightRadius, ms.borderBottomRightRadius, ms.borderBottomLeftRadius]
+              .map(function (v) { return parseFloat(v) || 0; });
+            lastMini = { top: Math.max(0, r.top), left: Math.max(0, r.left), right: Math.max(0, W - r.right), bottom: Math.max(0, H - r.bottom), radius: radius, radii: radii };
             return lastMini;
           }
           // How far a drag travels to open fully: the mini player's top edge to the top.
@@ -4260,8 +4264,10 @@ enum FavoritesScript {
             var e = Math.max(0, Math.min(1, p)), k = 1 - e, c = fpFrom;
             var root = fp.root.style;
             if (root.transform !== 'none') root.transform = 'none';
+            var rr = c.radii || [c.radius, c.radius, c.radius, c.radius];
             var clip = 'inset(' + (c.top * k).toFixed(1) + 'px ' + (c.right * k).toFixed(1) + 'px ' +
-              (c.bottom * k).toFixed(1) + 'px ' + (c.left * k).toFixed(1) + 'px round ' + (c.radius * k).toFixed(1) + 'px)';
+              (c.bottom * k).toFixed(1) + 'px ' + (c.left * k).toFixed(1) + 'px round ' +
+              rr.map(function (v) { return (v * k).toFixed(1) + 'px'; }).join(' ') + ')';
             root.clipPath = clip;
             root.webkitClipPath = clip;
             var solid = Math.min(1, e / 0.25);
@@ -4409,7 +4415,8 @@ enum FavoritesScript {
             }
             if (f.card) {
               // The last stretch of closing: the real mini player fades in under the copy.
-              var real = fpClosing ? Math.max(0, 1 - e / 0.08) : 0;
+              // Over the last fifth, so its corners and glass rim blend in instead of popping.
+              var real = fpClosing ? Math.max(0, 1 - e / 0.2) : 0;
               var ro = real > 0 ? real.toFixed(3) : '0';
               if (f.card.style.opacity !== ro) f.card.style.opacity = ro;
             }
@@ -4425,7 +4432,7 @@ enum FavoritesScript {
             }
             fpV = velocity || 0;
             var last = performance.now();
-            var k = 520, c = 2 * Math.sqrt(k); // quick, and settles straight into place (no bounce)
+            var k = 900, c = 2 * Math.sqrt(k); // quick (about a third of a second), and settles straight into place (no bounce)
             function step(now) {
               var dt = Math.min(0.032, (now - last) / 1000);
               last = now;
