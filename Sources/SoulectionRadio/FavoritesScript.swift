@@ -479,11 +479,11 @@ enum FavoritesScript {
             // menu and no long-press pop-up on pictures (the site's pages are left as they are).
             '.sr-fav-root,.sr-fav-root *,.sr-note,.sr-note *,.sr-ready,.sr-ready *,.sr-appbar,.sr-appbar *,.sr-appbar-side,.sr-appbar-side *,.sr-mini-over,.sr-mini-over *,.sr-tip,.sr-heart,.sr-grab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
             '.sr-fav-root input,.sr-fav-root textarea,.sr-note input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}',
-            '.sr-np-fly{position:absolute;left:0;top:0;z-index:3;object-fit:cover;pointer-events:none;box-shadow:0 18px 40px rgba(0,0,0,.45);will-change:transform,width,height}',
+            '.sr-np-fly{position:absolute;left:0;top:0;z-index:3;object-fit:cover;pointer-events:none;box-shadow:0 18px 40px rgba(0,0,0,.45);transform-origin:0 0;will-change:transform}',
             '.sr-np-ghost{position:absolute;left:0;top:0;z-index:2;pointer-events:none;will-change:transform,opacity}',
             '.sr-np-bg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(50px) saturate(1.2);opacity:.35;pointer-events:none}',
             '.sr-np-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,' + BG + ' 20%,transparent) 0%,color-mix(in srgb,' + BG + ' 85%,transparent) 55%,' + BG + ' 100%)}',
-            '.sr-np-inner{position:relative;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 6px) 24px calc(env(safe-area-inset-bottom) + 18px)}',
+            '.sr-np-inner{position:relative;height:100%;box-sizing:border-box;display:flex;flex-direction:column;will-change:transform,opacity;padding:calc(env(safe-area-inset-top) + 6px) 24px calc(env(safe-area-inset-bottom) + 18px)}',
             '.sr-np-top{display:flex;align-items:center;gap:8px;flex:none}',
             '.sr-np-from{flex:1;min-width:0;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}',
             '.sr-np-from:active .sr-np-show{color:' + ACCENT + '}',
@@ -4228,7 +4228,13 @@ enum FavoritesScript {
           }
           function setProgress(p) {
             fpP = p;
+            // Everything measured first, then everything changed: measuring after a change
+            // makes the phone lay the page out again, a second time in the same frame.
             if (!fpFrom || (fpClosing && p < 1)) fpFrom = miniCard();
+            if (fly && fpClosing) {
+              if (fly.thumb && fly.thumb.isConnected) { var tr = fly.thumb.getBoundingClientRect(); if (tr.width) fly.from = tr; }
+              if (fly.card && fly.card.isConnected) fly.dx = fly.card.getBoundingClientRect().left;
+            }
             if (!fpTravel) fpTravel = playerTravel();
             var e = Math.max(0, Math.min(1, p)), k = 1 - e, c = fpFrom;
             var root = fp.root.style;
@@ -4293,6 +4299,11 @@ enum FavoritesScript {
                 f.from = thumb.getBoundingClientRect();
                 f.to = to;
                 f.r0 = parseFloat(getComputedStyle(thumb).borderTopLeftRadius) || 4;
+                // Laid out once at the big cover's size; from then on only scaled (on the
+                // graphics chip), so the picture isn't resized and redrawn every frame.
+                img.style.width = to.width + 'px';
+                img.style.height = to.height + 'px';
+                f.radius = -1;
                 hide(fp.cover); hide(thumb);
               }
               // A picture of the mini player's row (song, artist, buttons) for the card's top.
@@ -4353,10 +4364,6 @@ enum FavoritesScript {
             if (!fly) startFly();
             if (!fly) return;
             var f = fly;
-            if (fpClosing) {
-              if (f.thumb && f.thumb.isConnected) { var tr = f.thumb.getBoundingClientRect(); if (tr.width) f.from = tr; }
-              if (f.card && f.card.isConnected) f.dx = f.card.getBoundingClientRect().left;
-            }
             // A solid card from the start, like the mini player it grew out of.
             fp.root.style.backgroundColor = BG;
             if (f.img) {
@@ -4366,10 +4373,13 @@ enum FavoritesScript {
               var t = e;
               var x = lerp(a.left - (f.dx || 0) * e, b.left, t);
               var y = c.top * k + lerp(a.top - c.top, b.top, t);
-              s.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
-              s.width = lerp(a.width, b.width, t).toFixed(1) + 'px';
-              s.height = lerp(a.height, b.height, t).toFixed(1) + 'px';
-              s.borderRadius = lerp(f.r0, 6, t).toFixed(1) + 'px';
+              var sx = Math.max(0.01, lerp(a.width, b.width, t) / b.width);
+              var sy = Math.max(0.01, lerp(a.height, b.height, t) / b.height);
+              s.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+              // The corners scale with the picture, so they're set larger to look the same;
+              // only rewritten when they visibly change.
+              var rad = Math.round(lerp(f.r0, 6, t) / sx * 2) / 2;
+              if (rad !== f.radius) { f.radius = rad; s.borderRadius = rad + 'px'; }
             }
             if (f.row) {
               // Pinned to the growing card's top edge; gone by a third of the way.

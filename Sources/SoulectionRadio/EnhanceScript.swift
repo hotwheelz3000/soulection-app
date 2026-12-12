@@ -117,27 +117,55 @@ enum EnhanceScript {
             var r = +m[1], g = +m[2], b = +m[3];
             return Math.max(r, g, b) < 90 && Math.max(r, g, b) - Math.min(r, g, b) < 14;
           }
+          function markOne(e) {
+            if (e.hasAttribute('data-sr-seen')) return;
+            // The app's own parts already use the show's colors.
+            if (typeof e.className === 'string' && e.className.lastIndexOf('sr-', 0) === 0) return;
+            var tag = e.tagName;
+            if (tag === 'IMG' || tag === 'IFRAME' || tag === 'SVG' || tag === 'svg' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'path') return;
+            var cs = getComputedStyle(e);
+            if (cs.backgroundColor.replace(/\s/g, '') === SITE_BG) e.setAttribute('data-sr-art', '');
+            if (nearLink(cs.color) && e.textContent.trim()) e.setAttribute('data-sr-link', '');
+            if (darkLine(cs)) e.setAttribute('data-sr-line', '');
+            e.setAttribute('data-sr-seen', '');
+          }
+          // The whole page once at load; after that new parts are marked as they appear.
           function markPage() {
             if (!dirty || !document.body) return;
             dirty = false;
             var all = document.body.getElementsByTagName('*');
-            for (var i = 0; i < all.length; i++) {
-              var e = all[i];
-              if (e.hasAttribute('data-sr-seen')) continue;
-              // The app's own parts already use the show's colors.
-              if (typeof e.className === 'string' && e.className.lastIndexOf('sr-', 0) === 0) continue;
-              var tag = e.tagName;
-              if (tag === 'IMG' || tag === 'IFRAME' || tag === 'SVG' || tag === 'svg' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'path') continue;
-              var cs = getComputedStyle(e);
-              if (cs.backgroundColor.replace(/\s/g, '') === SITE_BG) e.setAttribute('data-sr-art', '');
-              if (nearLink(cs.color) && e.textContent.trim()) e.setAttribute('data-sr-link', '');
-              if (darkLine(cs)) e.setAttribute('data-sr-line', '');
-              e.setAttribute('data-sr-seen', '');
+            for (var i = 0; i < all.length; i++) markOne(all[i]);
+          }
+          // New parts take the show's colors the moment they appear (the site's mini player
+          // too), not at the next check: otherwise they'd flash the old grey first.
+          var pending = [];
+          var queued = false;
+          function markNow() {
+            queued = false;
+            var nodes = pending;
+            pending = [];
+            for (var i = 0; i < nodes.length; i++) {
+              var n = nodes[i];
+              if (!n.isConnected) continue;
+              markOne(n);
+              var inner = n.getElementsByTagName('*');
+              for (var j = 0; j < inner.length; j++) markOne(inner[j]);
             }
+            var mini = siteMini();
+            if (mini && !mini.classList.contains('sr-glass-mini')) mini.classList.add('sr-glass-mini');
           }
           try {
-            new MutationObserver(function () { dirty = true; })
-              .observe(document.documentElement, { childList: true, subtree: true });
+            new MutationObserver(function (records) {
+              for (var i = 0; i < records.length; i++) {
+                var added = records[i].addedNodes;
+                for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pending.push(added[j]);
+              }
+              if (pending.length && !queued) {
+                queued = true;
+                // Before the next frame is drawn.
+                requestAnimationFrame(markNow);
+              }
+            }).observe(document, { childList: true, subtree: true }); // the document: its root may not exist yet
           } catch (e) {}
 
           function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
