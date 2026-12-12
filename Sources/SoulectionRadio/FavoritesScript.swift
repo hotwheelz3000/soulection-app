@@ -182,6 +182,7 @@ enum FavoritesScript {
             // live region for VoiceOver announcements, close (x) and more (...) buttons,
             // the Likes search box, and no motion when iOS "Reduce Motion" is on.
             '.sr-fav-root :focus-visible,.sr-np :focus-visible,.sr-note :focus-visible,.sr-welcome :focus-visible,[class*="sr-"]:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:6px}',
+            '[class*="sr-"].sr-quiet-focus:focus-visible{outline:none}',
             '.sr-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
             '.sr-sheet-head{position:relative}',
             '.sr-new{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:5px;background:#fff;color:' + BG + ';font-size:11px;line-height:14px;font-weight:700;letter-spacing:.06em;vertical-align:2px}',
@@ -957,14 +958,16 @@ enum FavoritesScript {
             toast: function (message) { showToast(message); },
             // A phone call (or another app's audio) paused the music; when it's over, carry on
             // if it was playing just before.
+            // Returns (when it began) whether the music was playing, so the app can carry on
+            // even if the page only wakes up later (the app opened again after a long call).
             interrupted: function (began) {
               if (began) {
-                wasPlayingBeforeCall = Date.now() - lastPlayingAt < 3000;
-                return;
+                wasPlayingBeforeCall = Date.now() - lastPlayingAt < 5000;
+                return wasPlayingBeforeCall;
               }
-              if (!wasPlayingBeforeCall) return;
+              if (!wasPlayingBeforeCall) return false;
               wasPlayingBeforeCall = false;
-              [500, 1500, 3000].forEach(function (ms) {
+              [300, 1000, 2500, 5000, 8000].forEach(function (ms) {
                 setTimeout(function () {
                   var st = npState();
                   if (st && st.paused === false) return;
@@ -972,6 +975,12 @@ enum FavoritesScript {
                   n && n.play();
                 }, ms);
               });
+              return true;
+            },
+            // The app: carry on after a call (it remembered the music was playing).
+            resumeAfterCall: function () {
+              wasPlayingBeforeCall = true;
+              return window.__soulectionFavorites.interrupted(false);
             },
             pickSavedFile: function (restored, reason) { pickSavedFileNote(restored, reason); },
             // Songs search (the app): play a show from a song, carrying on through the show.
@@ -4288,12 +4297,23 @@ enum FavoritesScript {
               renderSongs(true);
               var now = fp.songsList.querySelector('.sr-now');
               fp.songsList.scrollTop = now ? Math.max(0, now.offsetTop - fp.songsList.clientHeight / 2 + now.offsetHeight / 2) : 0;
-              var close = fp.songs.querySelector('.sr-np-songs-close');
-              try { close.focus({ preventScroll: true }); } catch (e) {}
+              quietFocus(fp.songs.querySelector('.sr-np-songs-close'));
             } else {
-              try { fp.songsBtn.focus({ preventScroll: true }); } catch (e) {}
+              quietFocus(fp.songsBtn);
             }
           }
+          // Moves focus (for VoiceOver and keyboards) without drawing the white focus box after
+          // a tap; a key press brings the box back.
+          function quietFocus(b) {
+            if (!b) return;
+            b.classList.add('sr-quiet-focus');
+            var clear = function () { b.classList.remove('sr-quiet-focus'); b.removeEventListener('blur', clear); };
+            b.addEventListener('blur', clear);
+            try { b.focus({ preventScroll: true }); } catch (e) {}
+          }
+          document.addEventListener('keydown', function () {
+            document.querySelectorAll('.sr-quiet-focus').forEach(function (n) { n.classList.remove('sr-quiet-focus'); });
+          }, true);
           function songRowFavorite(i) { return trackFavorite(npState(), i); }
           function renderSongs(force) {
             // Keep keyboard / VoiceOver focus on the same row when the list is redrawn.
@@ -4329,7 +4349,7 @@ enum FavoritesScript {
             if (cover && img.getAttribute('src') !== cover) img.src = cover;
             var later = Math.max(0, rows.length - 1);
             var queueOnly = playlist.source === 'queue';
-            var listName = queueOnly ? (playlist.showName || 'the show') : (SOURCE_NAMES[playlist.source] || 'your list');
+            var listName = queueOnly ? (playlist.showName || ((rows.filter(function (r) { return !isQueued(r.f); })[0] || rows[0] || { f: {} }).f.show || 'the show').split(' | ')[0]) : (SOURCE_NAMES[playlist.source] || 'your list');
             var queuedCount = rows.filter(function (r, n) { return n > 0 && isQueued(r.f); }).length;
             var sub = queueOnly
               ? 'From ' + esc(listName) + (queuedCount ? ' · ' + queuedCount + ' playing next' : '')
@@ -4541,6 +4561,9 @@ enum FavoritesScript {
             try {
               // With Up Next open the big cover is under the list: only the card shrinks.
               var songsOpen = fp.root.classList.contains('sr-np-songs-open');
+              // ...and what's under the list stays hidden, so the cover and controls don't show
+              // through the list while the card shrinks and fades.
+              if (songsOpen) ['.sr-np-art', '.sr-np-meta', '.sr-np-bar', '.sr-np-controls', '.sr-np-extras'].forEach(function (q) { hide(fp.inner.querySelector(q)); });
               var thumb = songsOpen ? null : miniThumb(), to = songsOpen ? null : bigCoverRect();
               var src = fp.cover.getAttribute('src') ? (fp.cover.currentSrc || fp.cover.src) : (thumb && (thumb.currentSrc || thumb.src));
               if (thumb && to && src) {

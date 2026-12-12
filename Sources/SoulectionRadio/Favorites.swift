@@ -313,7 +313,10 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     // MARK: Phone calls and other interruptions
     //
     // iOS pauses the music when a call comes in. When the call ends (or is declined), the
-    // page starts it again if it was playing before.
+    // page starts it again if it was playing before. The app remembers that itself (the page
+    // can be asleep by the time the call ends), keeps itself awake for a while during the
+    // call, and if iOS never says the call ended (it often doesn't for a long call), it
+    // carries on when you come back to the app (within half an hour).
     override init() {
         super.init()
         writeLocalBackupInBackground() // so the copy on this iPhone is there from the start
@@ -321,21 +324,68 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             self, selector: #selector(audioInterrupted(_:)),
             name: AVAudioSession.interruptionNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(cameBack),
+            name: UIApplication.didBecomeActiveNotification, object: nil
+        )
     }
+
+    /// When the music was playing as a call began (cleared once it's carried on).
+    private var playingBeforeCall: Date?
+    private var callTask: UIBackgroundTaskIdentifier = .invalid
 
     @objc nonisolated private func audioInterrupted(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         let began = type == .began
-        Task { @MainActor [weak self] in self?.handleInterruption(began: began) }
+        let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+        let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume)
+        Task { @MainActor [weak self] in self?.handleInterruption(began: began, shouldResume: shouldResume) }
     }
 
-    private func handleInterruption(began: Bool) {
-        if !began { try? AVAudioSession.sharedInstance().setActive(true) }
+    private func handleInterruption(began: Bool, shouldResume: Bool) {
+        if began {
+            // Stay awake for as long as iOS allows, so a short or declined call carries on.
+            if callTask == .invalid {
+                callTask = UIApplication.shared.beginBackgroundTask(withName: "call") { [weak self] in
+                    MainActor.assumeIsolated { self?.endCallTask() }
+                }
+            }
+            webView?.evaluateJavaScript(
+                "window.__soulectionFavorites && window.__soulectionFavorites.interrupted ? window.__soulectionFavorites.interrupted(true) : false"
+            ) { [weak self] result, _ in
+                MainActor.assumeIsolated {
+                    if (result as? Bool) == true { self?.playingBeforeCall = Date() }
+                }
+            }
+            return
+        }
+        defer { endCallTask() }
+        // Another app started its own audio (no "should resume"): leave it.
+        guard shouldResume else { playingBeforeCall = nil; return }
+        resumeAfterCall()
+    }
+
+    @objc private func cameBack() {
+        guard let since = playingBeforeCall else { return }
+        if Date().timeIntervalSince(since) > 30 * 60 { playingBeforeCall = nil; return }
+        resumeAfterCall()
+    }
+
+    private func resumeAfterCall() {
+        guard playingBeforeCall != nil else { return }
+        playingBeforeCall = nil
+        try? AVAudioSession.sharedInstance().setActive(true)
         webView?.evaluateJavaScript(
-            "window.__soulectionFavorites && window.__soulectionFavorites.interrupted && window.__soulectionFavorites.interrupted(\(began));",
+            "window.__soulectionFavorites && window.__soulectionFavorites.resumeAfterCall && window.__soulectionFavorites.resumeAfterCall();",
             completionHandler: nil
         )
+    }
+
+    private func endCallTask() {
+        guard callTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(callTask)
+        callTask = .invalid
     }
     /// Sleep timer for fixed durations. It runs in the app (not the web page), so it
     /// keeps counting while the screen is locked and audio plays in the background.
