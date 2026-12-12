@@ -5778,7 +5778,15 @@ enum FavoritesScript {
           // the show. A jump you make (skip, scrub, lock screen) just moves to that song.
           var rpt = null, rptLast = null, rptTimer = null;
           function followRepeat(st) {
-            if (playlist || repeatMode === 'off' || sleepAtEnd() || !st || st.t == null || st.paused !== false) { rptLast = null; return; }
+            // Repeat all: the show stopped at its very end (the player can stop before an update
+            // near the end comes through): start it over.
+            if (!playlist && repeatMode === 'all' && !sleepAtEnd() && st && st.paused === true && st.duration &&
+                st.t != null && st.t >= st.duration - 1.5 && rptLast && rptLast.url === st.episodeURL && rptLast.t >= st.duration - 15) {
+              rptLast = null;
+              seekAndPlay(0);
+              return;
+            }
+            if (playlist || repeatMode === 'off' || sleepAtEnd() || !st || st.t == null || st.paused !== false) { if (!st || st.paused !== true) rptLast = null; return; }
             var now = Date.now();
             // A jump (yours or the app's): not the song ending.
             var jumped = !rptLast || rptLast.url !== st.episodeURL || Math.abs(st.t - (rptLast.t + (now - rptLast.at) / 1000)) > 3;
