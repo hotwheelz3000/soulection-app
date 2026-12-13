@@ -493,6 +493,7 @@ enum FavoritesScript {
             // Full-size player.
             '.sr-np{position:fixed;inset:0;z-index:45;background:' + BG + ';color:' + TEXT + ';font-family:' + FONT + ';overflow:hidden;transform:translate3d(0,100%,0);will-change:transform;-webkit-user-select:none;user-select:none}',
             '.sr-np[hidden]{display:none}',
+            '.sr-np.sr-np-settled,.sr-np.sr-np-settled .sr-np-inner{will-change:auto}',
             // The app's own screens work like a native app: no selecting text, no Copy / Look Up
             // menu and no long-press pop-up on pictures (the site's pages are left as they are).
             '.sr-fav-root,.sr-fav-root *,.sr-note,.sr-note *,.sr-ready,.sr-ready *,.sr-appbar,.sr-appbar *,.sr-appbar-side,.sr-appbar-side *,.sr-mini-over,.sr-mini-over *,.sr-tip,.sr-heart,.sr-grab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
@@ -4511,6 +4512,23 @@ enum FavoritesScript {
             if (!fpTravel) fpTravel = playerTravel();
             var e = Math.max(0, Math.min(1, p)), k = 1 - e, c = fpFrom;
             var root = fp.root.style;
+            // Fully open: no clip, no fade, no offset, and no layers kept ready for moving.
+            // (Left as they were, the phone sometimes kept showing a half-open frame every other
+            // frame for seconds: the screen "glitched" while nothing moved.)
+            if (e >= 1) {
+              if (fp.root.classList.contains('sr-np-settled')) return;
+              fp.root.classList.add('sr-np-settled');
+              root.transform = 'none';
+              root.clipPath = root.webkitClipPath = 'none';
+              root.backgroundColor = BG;
+              fp.bg.style.opacity = '0.35';
+              fp.inner.style.opacity = '';
+              fp.inner.style.transform = '';
+              fp.songs.style.opacity = '';
+              endFly();
+              return;
+            }
+            fp.root.classList.remove('sr-np-settled');
             if (root.transform !== 'none') root.transform = 'none';
             var rr = c.radii || [c.radius, c.radius, c.radius, c.radius];
             var clip = 'inset(' + (c.top * k).toFixed(1) + 'px ' + (c.right * k).toFixed(1) + 'px ' +
