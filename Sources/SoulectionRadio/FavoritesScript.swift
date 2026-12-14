@@ -579,6 +579,9 @@ enum FavoritesScript {
             '.sr-backup{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;line-height:16px;color:' + MUTED + '}',
             '.sr-backup .sr-btn{padding:7px 12px;font-size:13px;line-height:18px;gap:6px}',
             '.sr-backup .sr-btn svg{width:15px;height:15px}',
+            // Room for the close X on messages that wait for an answer.
+            '.sr-note.sr-note-ask{padding-right:44px}',
+            '.sr-note .sr-note-x{top:0;right:0;width:40px;height:40px;font-size:18px}',
             '.sr-note{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 72px);z-index:60;padding:10px 12px;background:' + BG + ';border:1px solid ' + BORDER + ';border-radius:9px;box-shadow:' + SHADOW + ';font-family:' + FONT + ';font-size:14px;line-height:20px;color:' + TEXT + ';opacity:0;transform:translateY(-8px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}',
             '.sr-note.sr-show{opacity:1;transform:none;pointer-events:auto}',
             '.sr-note .sr-actions{margin-top:8px;flex-wrap:wrap;gap:6px}',
@@ -1049,9 +1052,17 @@ enum FavoritesScript {
             if (note && note.__sticky && note.__onReplaced) note.__onReplaced();
             if (note) note.remove();
             clearTimeout(noteTimer);
-            note = el('div', 'sr-note', html);
+            note = el('div', 'sr-note' + (ms ? '' : ' sr-note-ask'), html);
             note.__sticky = !ms;
             note.setAttribute('role', 'status');
+            // A message that waits for an answer can always be closed without answering.
+            if (!ms) {
+              var x = el('button', 'sr-x sr-note-x', CLOSE_X);
+              x.type = 'button';
+              x.setAttribute('aria-label', 'Close');
+              x.addEventListener('click', function (e) { e.stopPropagation(); hideNote(); });
+              note.insertBefore(x, note.firstChild);
+            }
             document.body.appendChild(note);
             void note.offsetHeight;
             note.classList.add('sr-show');
@@ -1084,7 +1095,7 @@ enum FavoritesScript {
                 '<div>Your newest Likes aren\'t in your backup file yet. Set auto-backup up again to keep them safe.</div>' +
                 '<div class="sr-actions"></div>'
               : '<div class="sr-note-title">Back up your Likes?</div>' +
-                '<div>Save a backup file in iCloud Drive: pick a folder, then tap <b>Save</b>. The app keeps it up to date, so your Likes and History are safe even if you delete the app.</div>' +
+                '<div>Pick a folder in iCloud Drive and tap <b>Open</b>. The app keeps a backup file in it up to date, so your Likes and History are safe even if you delete the app.</div>' +
                 '<div class="sr-actions"></div>', 0);
             if (!n) { reminded = false; return; }
             // Pushed away by another message before you answered: it can come back.
@@ -1109,11 +1120,11 @@ enum FavoritesScript {
             setTimeout(function () {
               var n = showNote(
                 '<div class="sr-note-title">Restore your Likes and History?</div>' +
-                '<div>If you used backup before, pick your backup file, <b>Soulection Radio Backup.json</b> (usually in iCloud Drive). Your songs come back and backup stays on.</div>' +
+                '<div>If you used backup before, pick the folder your backup is in (usually in iCloud Drive) and tap <b>Open</b>. Your songs come back and backup stays on.</div>' +
                 '<div class="sr-actions"></div>', 0);
               if (!n) return;
               var actions = n.querySelector('.sr-actions');
-              var pickBtn = el('button', 'sr-btn', IMPORT + '<span>Pick my backup file</span>');
+              var pickBtn = el('button', 'sr-btn', IMPORT + '<span>Pick my backup folder</span>');
               var noBtn = el('button', 'sr-btn', '<span>Not now</span>');
               pickBtn.type = noBtn.type = 'button';
               pickBtn.addEventListener('click', function () { hideNote(); native({ op: 'restoreBackup' }); });
@@ -1125,61 +1136,51 @@ enum FavoritesScript {
 
           // After an app update iOS can stop the app writing to the backup file until it's picked
           // again. Backup stays on; one tap opens the picker in that folder.
-          // Your songs are always backed up on this iPhone, so this only comes up now and then
-          // (at most once a week), not on every launch.
-          var reconnectShown = false, RECONNECT_KEY = 'sr-reconnect-asked';
+          // Backup keeps a pass to its folder, which stays good between launches, so this only
+          // comes up after a new build (iOS sees a newly signed build as a new app): once each
+          // time the app opens until it's reconnected.
+          var reconnectShown = false;
           function offerReconnect() {
             if (reconnectShown) return;
-            try { if (Date.now() - (parseFloat(localStorage.getItem(RECONNECT_KEY)) || 0) < 7 * 864e5) return; } catch (e) {}
             if (welcomeOpen) { setTimeout(offerReconnect, 2000); return; }
             reconnectShown = true;
             setTimeout(function () {
               if (!autoBackup.reconnect) return; // it came back by itself
-              try { localStorage.setItem(RECONNECT_KEY, String(Date.now())); } catch (e) {}
               var n = showNote(
                 '<div class="sr-note-title">iCloud backup paused</div>' +
                 '<div>Your songs are still backed up on this iPhone (Files → On My iPhone → Soulection). To keep the iCloud copy going too:</div>' +
-                '<div>Tap Reconnect and pick <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b>, then save it back to the same folder (Save, then Replace). Your songs stay as they are.</div>' +
-                '<div>Can\'t find it? Tap <b>New backup</b> to save a fresh one.</div>' +
+                '<div>Tap Reconnect, pick the folder with <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b>' + (autoBackup.folder ? ' (' + esc(autoBackup.folder) + ')' : '') + ' and tap <b>Open</b>. Your songs stay as they are.</div>' +
                 (autoBackup.why ? '<div class="sr-note-why">What iOS said: ' + esc(autoBackup.why) + '</div>' : '') +
                 '<div class="sr-actions"></div>', 0);
               if (!n) { reconnectShown = false; return; }
               n.__onReplaced = function () { reconnectShown = false; };
               var actions = n.querySelector('.sr-actions');
               var goBtn = el('button', 'sr-btn', IMPORT + '<span>Reconnect</span>');
-              var newBtn = el('button', 'sr-btn', CLOUD + '<span>New backup</span>');
               var laterBtn = el('button', 'sr-btn', '<span>Later</span>');
-              goBtn.type = newBtn.type = laterBtn.type = 'button';
+              goBtn.type = laterBtn.type = 'button';
               goBtn.addEventListener('click', function () { hideNote(); native({ op: 'backupReconnect' }); });
-              newBtn.addEventListener('click', function () { hideNote(); native({ op: 'backupCreate' }); });
               laterBtn.addEventListener('click', function () { hideNote(); });
               actions.appendChild(goBtn);
-              actions.appendChild(newBtn);
               actions.appendChild(laterBtn);
             }, 2500);
           }
 
-          // Backup is paused: pick the same file again, or save a new one.
+          // Backup is paused: pick its folder again.
           function chooseReconnect() {
             noteWithButtons(
               '<div class="sr-note-title">iCloud backup paused</div>' +
-              '<div>Tap <b>Reconnect</b>, pick <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b>, then save it back to the same folder (Save, then Replace). Or save a new backup file instead.</div>',
+              '<div>Tap <b>Reconnect</b>, pick the folder with <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b> and tap <b>Open</b>. Pick a different folder to start a new backup there.</div>',
               [['Reconnect', function () { native({ op: 'backupReconnect' }); }, IMPORT],
-               ['Save a new backup', function () { native({ op: 'backupCreate' }); }, CLOUD],
                ['Cancel', null]]);
           }
 
           // Turn on / Change: save a new backup file, or pick the one you already have.
           function chooseAutoBackup() {
-            var save = ['Save a backup file', function () { native({ op: 'backupCreate' }); }, CLOUD];
-            var pick = ['Pick my backup file', function () { native({ op: 'restoreBackup' }); }, IMPORT];
-            var empty = !favorites.length && !history.length;
             noteWithButtons(
               '<div class="sr-note-title">Back up your Likes and History</div>' +
-              '<div><b>New here?</b> Tap Save a backup file, pick a folder (iCloud Drive is best), then tap <b>Save</b>.</div>' +
-              '<div><b>Have a backup already?</b> Tap Pick my backup file and choose <b>Soulection Radio Backup.json</b>.</div>' +
-              '<div>Either way, the app keeps that file up to date from then on.</div>',
-              (empty ? [pick, save] : [save, pick]).concat([['Cancel', null]]));
+              '<div>Tap <b>Pick a folder</b>, choose a folder (iCloud Drive is best) and tap <b>Open</b>.</div>' +
+              '<div>Already have a backup? Pick the folder it\'s in: its songs come back. The app keeps the backup in that folder up to date from then on.</div>',
+              [['Pick a folder', function () { native({ op: 'backupCreate' }); }, CLOUD], ['Cancel', null]]);
           }
           // Only when iOS won't let the app write to a picked backup file: the save screen opens
           // next, and saving it back once keeps backup going.
@@ -2527,8 +2528,8 @@ enum FavoritesScript {
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],
-              [CLOUD, 'Back up to iCloud', 'Your Likes and History are always backed up on this iPhone (Files → On My iPhone → Soulection). The iCloud Drive copy keeps them safe even if you delete the app. In Likes, tap Turn on and save the backup file in iCloud Drive. After you put the app back, pick that file when it asks.'],
-              [CLOUD, 'iCloud backup paused?', 'Your iPhone can pause the iCloud copy (the copy on this iPhone keeps going). Tap Reconnect, pick Soulection Radio Backup.json, then save it back: same folder, tap Save, then Replace. Replace is normal here: it updates the old file with your newest songs.']
+              [CLOUD, 'Back up to iCloud', 'Your Likes and History are always backed up on this iPhone (Files → On My iPhone → Soulection). The iCloud Drive copy keeps them safe even if you delete the app. In Likes, tap Turn on and pick a folder in iCloud Drive. After you put the app back, pick that folder when it asks.'],
+              [CLOUD, 'iCloud backup paused?', 'Your iPhone can pause the iCloud copy (the copy on this iPhone keeps going). After a new build, tap Reconnect, pick the folder with Soulection Radio Backup.json and tap Open. It then stays connected.']
             ];
           }
           function helpListHTML() {
