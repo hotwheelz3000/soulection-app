@@ -124,6 +124,18 @@ def seeks(page):
     return page.evaluate("window.__fake.seeks")
 
 
+def wait_seek(page, want, timeout_ms, last=False):
+    # Polls instead of a fixed wait: build machines can be slow.
+    waited = 0
+    while waited < timeout_ms:
+        s = seeks(page)
+        if (s[-1:] == [want]) if last else (want in s):
+            return s
+        page.wait_for_timeout(250)
+        waited += 250
+    return seeks(page)
+
+
 SCRIPT = page_script()
 
 with sync_playwright() as p:
@@ -140,11 +152,9 @@ with sync_playwright() as p:
     page.evaluate("window.__fake.t = 8; window.__fake.seeks = []")
     page.evaluate("""window.__soulectionFavorites.playNext({song:'Belong to You', artist:'Chloe & Timbaland',
         show:'Show #754', cover:'/cover.jpg', path:'/episodes/abc', start:24, end:30})""")
-    page.wait_for_timeout(5000)  # "Hours" ends at 12
-    s = seeks(page)
+    s = wait_seek(page, 24, 15000)  # "Hours" ends at 12
     check("Play next: queued song plays when the current one ends", 24 in s, "seeks %s" % s)
-    page.wait_for_timeout(6500)  # the queued song ends at 30
-    s = seeks(page)
+    s = wait_seek(page, 12, 15000, last=True)  # the queued song ends at 30
     check("Play next: then the show picks up where it was", s[-1:] == [12], "seeks %s" % s)
     check("Play next: no errors", not errors, "; ".join(errors[:3]))
     ctx.close()
@@ -152,8 +162,7 @@ with sync_playwright() as p:
     # Repeat one, a show on its own: "Hours" (6-12s) starts over at its end.
     ctx, page, errors = open_page(browser, storage={"sr-repeat": "one"})
     page.evaluate("window.__fake.t = 9; window.__fake.seeks = []")
-    page.wait_for_timeout(4500)
-    s = seeks(page)
+    s = wait_seek(page, 6, 15000)
     check("Repeat one: the song starts over", 6 in s, "seeks %s" % s)
     check("Repeat one: no errors", not errors, "; ".join(errors[:3]))
     ctx.close()
@@ -161,8 +170,7 @@ with sync_playwright() as p:
     # Repeat all: the show (30s) starts over at its end.
     ctx, page, errors = open_page(browser, dur=30, storage={"sr-repeat": "all"})
     page.evaluate("window.__fake.t = 26; window.__fake.seeks = []")
-    page.wait_for_timeout(6000)
-    s = seeks(page)
+    s = wait_seek(page, 0, 15000)
     check("Repeat all: the show starts over", 0 in s, "seeks %s" % s)
     ctx.close()
 
