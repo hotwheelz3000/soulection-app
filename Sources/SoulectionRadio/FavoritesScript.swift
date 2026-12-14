@@ -605,6 +605,10 @@ enum FavoritesScript {
             '.sr-note.sr-tiles .sr-actions{flex-wrap:nowrap;gap:6px}',
             '.sr-note.sr-tiles .sr-btn{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:9px 4px 7px;border:0;background:rgba(255,255,255,.06);font-size:12px;line-height:15px;white-space:nowrap}',
             '.sr-note.sr-tiles .sr-btn svg{width:18px;height:18px}',
+            // Five tiles leave little room: a long label ("Apple Music") goes onto two lines
+            // inside its tile instead of spilling out of it.
+            '.sr-note.sr-tiles .sr-btn{white-space:normal;overflow:hidden;align-items:center}',
+            '.sr-note.sr-tiles .sr-btn span{display:block;max-width:100%;text-align:center;overflow-wrap:anywhere;hyphens:none}',
             '.sr-note-title{font-weight:600;font-size:15px;line-height:21px}'
           ].join('\n');
 
