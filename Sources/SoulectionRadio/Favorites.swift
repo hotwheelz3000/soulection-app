@@ -460,13 +460,46 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     private func pickBackupFolder() {
         guard let presenter = presenter() else { return }
         pickerPurpose = .pickFolder
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        // The folder (tap Open inside it) or the backup file itself (tap it): either works.
+        // Some phones' pickers don't hand over a folder, so the file is accepted too; it's
+        // opened where it is and written in place, so the app's pass to it stays good.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder] + Self.backupTypes, asCopy: false)
         picker.delegate = self
         picker.allowsMultipleSelection = false
         if let path = UserDefaults.standard.string(forKey: Self.folderPathKey) {
             picker.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
         }
         presenter.present(picker, animated: true)
+    }
+
+    /// The backup file itself was picked (opened where it is): bring back its songs, keep a
+    /// pass to it and write to it in place from now on. Never written over if it can't be read.
+    private func usePickedFile(_ file: URL) {
+        let accessing = file.startAccessingSecurityScopedResource()
+        defer { if accessing { file.stopAccessingSecurityScopedResource() } }
+        guard let incoming = readBackup(at: file) else {
+            toast("That file isn't a Soulection Radio backup, or it couldn't be read yet (it may still be downloading from iCloud). Try again in a moment.")
+            return
+        }
+        guard let bookmark = try? file.bookmarkData() else {
+            toast("Your iPhone won't let the app keep using that file. Try picking its folder instead (open it, then tap Open).")
+            return
+        }
+        let restored = store.merge(incoming.favorites) + (incoming.history.isEmpty ? 0 : store.mergeHistory(incoming.history))
+        if !incoming.continueListening.isEmpty { store.mergeContinue(incoming.continueListening) }
+        UserDefaults.standard.set(bookmark, forKey: Self.fileKey)
+        UserDefaults.standard.removeObject(forKey: Self.folderKey)
+        UserDefaults.standard.set(file.deletingLastPathComponent().path, forKey: Self.folderPathKey)
+        UserDefaults.standard.set(file.lastPathComponent, forKey: Self.fileNameKey)
+        UserDefaults.standard.set(true, forKey: Self.restoreOfferedKey)
+        let ok = writeAutoBackup()
+        send()
+        let n = restored == 1 ? "1 song" : "\(restored) songs"
+        if ok {
+            toast(restored > 0 ? "Backup is on. \(n) from the backup added." : "Backup is on.")
+        } else {
+            toast("Backup couldn't save to that file. (" + (lastWriteFailure ?? "No reason given") + ")")
+        }
     }
 
     /// The folder was picked: keep a pass to it, bring back the songs from a backup already
@@ -1223,7 +1256,7 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
         guard let url = urls.first else { return }
         switch pickerPurpose {
         case .pickFolder:
-            usePickedFolder(url)
+            if url.hasDirectoryPath { usePickedFolder(url) } else { usePickedFile(url) }
             return
         case .importFile:
             break

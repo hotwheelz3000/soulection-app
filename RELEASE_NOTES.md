@@ -10,7 +10,7 @@ Everything since 5.2.2, tested and settled.
 - **Show colors and Liquid Glass.** The app takes its colors from the playing show's cover, read the way your eye sees it, and the top bar, mini player, panels and Up Next are glass. Reduce Transparency makes them solid.
 
 **Better**
-- **Backup stays connected.** Backup now keeps a pass to its folder (pick the folder, tap Open), so it stays connected every time you open the app. After a new build it asks once to reconnect, every time you open the app until you do.
+- **Backup stays connected.** Reconnect is one tap on your backup file (no more Save and Replace), and it stays connected every time you open the app. After a new build it asks once to reconnect, every time you open the app until you do.
 - **Calls.** The music carries on after a phone call; after a long call, when you come back to the app (within half an hour).
 - **Every message that waits for an answer has a close X** (like the Mixtape choice).
 - **The welcome page and "?" list explain every feature.**
