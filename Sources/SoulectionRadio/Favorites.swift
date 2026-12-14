@@ -332,6 +332,11 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
 
     /// When the music was playing as a call began (cleared once it's carried on).
     private var playingBeforeCall: Date?
+    /// The music's state as the page last reported it, and when that changed. A call pauses
+    /// the music itself, so "stopped within a few seconds before the call" still counts as
+    /// playing; a pause from you long before the call doesn't.
+    private var pagePlaying = false
+    private var pagePlayingChanged = Date.distantPast
     private var callTask: UIBackgroundTaskIdentifier = .invalid
 
     @objc nonisolated private func audioInterrupted(_ note: Notification) {
@@ -351,6 +356,7 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
                     MainActor.assumeIsolated { self?.endCallTask() }
                 }
             }
+            if pagePlaying || Date().timeIntervalSince(pagePlayingChanged) < 4 { playingBeforeCall = Date() }
             webView?.evaluateJavaScript(
                 "window.__soulectionFavorites && window.__soulectionFavorites.interrupted ? window.__soulectionFavorites.interrupted(true) : false"
             ) { [weak self] result, _ in
@@ -835,6 +841,10 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             if let view = message.webView {
                 view.evaluateJavaScript("window.__soulectionFavorites && window.__soulectionFavorites.canGoBack && window.__soulectionFavorites.canGoBack(\(view.canGoBack), \(view.canGoForward));")
             }
+            return
+        case "playState":
+            let playing = body["playing"] as? Bool ?? false
+            if playing != pagePlaying { pagePlaying = playing; pagePlayingChanged = Date() }
             return
         case "airplay":
             showAirPlayPicker()

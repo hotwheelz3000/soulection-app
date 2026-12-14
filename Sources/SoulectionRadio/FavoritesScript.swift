@@ -5964,8 +5964,16 @@ enum FavoritesScript {
             if (b && activeOurs() && !/\bsr-/.test(b.className || '') && /^\s*play\b/i.test((b.getAttribute('aria-label') || b.textContent || ''))) endPlaylist(false);
           }, true);
 
+          // The app is told when the music starts or stops, so it knows (without asking the page,
+          // which can be asleep) whether to carry on after a phone call.
+          var toldPlaying = null;
           window.addEventListener('soulection-nowplaying', function (e) {
             if (e.detail && e.detail.paused === false) { lastPlayingAt = Date.now(); if (starting) endStarting(); }
+            var nowPlaying = !!(e.detail && e.detail.paused === false);
+            if (e.detail && e.detail.paused != null && nowPlaying !== toldPlaying) {
+              toldPlaying = nowPlaying;
+              native({ op: 'playState', playing: nowPlaying });
+            }
             // The live card first: it takes the welcome / resume card's place in one step (see
             // handOver). Only if it isn't needed (the site's own player shows) does the card fade.
             renderLiveCard();
