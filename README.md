@@ -59,9 +59,8 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 
 **Backup**
 - **On this iPhone, always:** `Soulection Radio Backup.json` in Files → **On My iPhone → Soulection**, updated after every change. Nothing to set up; it survives updates but not deleting the app.
-- **iCloud Drive (turn it on once):** in Likes, tap **Turn on** → **Choose**, open a folder in iCloud Drive and tap **Open**. The app keeps `Soulection Radio Backup.json` in it up to date; it survives deleting the app or switching phones. The app keeps a pass to the folder, so it stays connected between launches.
-- **After a new build,** iOS sees a newly signed app, so the app asks (each time it opens, until done): tap **Reconnect** and tap `Soulection Radio Backup.json`.
-- **After a reinstall,** tap **Pick my backup** and tap your backup file when the app asks. Your songs come back and backup carries on.
+- **iCloud Drive (by hand):** in Likes, tap **Save a copy**, pick a folder in iCloud Drive and tap **Save** (Replace if it asks). The app reminds you every so often. Nothing stays linked: on this phone iOS won't let the app keep writing to a file outside it, so there's nothing to reconnect.
+- **After a reinstall,** tap **Pick my backup** and tap your backup file. Your songs come back.
 - **What's in it:** Likes, History and Continue listening.
 - **Export / Import** for one-off copies.
 

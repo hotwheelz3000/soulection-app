@@ -1093,14 +1093,14 @@ enum FavoritesScript {
               ? '<div class="sr-note-title">Auto-backup isn\'t saving</div>' +
                 '<div>Your newest Likes aren\'t in your backup file yet. Set auto-backup up again to keep them safe.</div>' +
                 '<div class="sr-actions"></div>'
-              : '<div class="sr-note-title">Back up your Likes?</div>' +
-                '<div>Open a folder in iCloud Drive and tap <b>Open</b>. The app keeps a backup file in it up to date, so your Likes and History are safe even if you delete the app.</div>' +
+              : '<div class="sr-note-title">Save a copy to iCloud?</div>' +
+                '<div>Your songs are backed up on this iPhone. A copy in iCloud Drive keeps them safe even if you delete the app: tap Save a copy, pick a folder and tap <b>Save</b> (Replace if it asks).</div>' +
                 '<div class="sr-actions"></div>', 0);
             if (!n) { reminded = false; return; }
             // Pushed away by another message before you answered: it can come back.
             n.__onReplaced = function () { reminded = false; };
             var actions = n.querySelector('.sr-actions');
-            var onBtn = el('button', 'sr-btn', CLOUD + '<span>' + (failing ? 'Set up again' : 'Turn on') + '</span>');
+            var onBtn = el('button', 'sr-btn', CLOUD + '<span>' + (failing ? 'Set up again' : 'Save a copy') + '</span>');
             var laterBtn = el('button', 'sr-btn', '<span>Later</span>');
             onBtn.type = laterBtn.type = 'button';
             // The note already says what happens, so this goes straight to the save screen.
@@ -1119,7 +1119,7 @@ enum FavoritesScript {
             setTimeout(function () {
               var n = showNote(
                 '<div class="sr-note-title">Restore your Likes and History?</div>' +
-                '<div>If you used backup before, tap <b>Soulection Radio Backup.json</b> (usually in iCloud Drive). Your songs come back and backup stays on.</div>' +
+                '<div>If you saved a copy before, tap Pick my backup and tap <b>Soulection Radio Backup.json</b> (usually in iCloud Drive). Your songs come back.</div>' +
                 '<div class="sr-actions"></div>', 0);
               if (!n) return;
               var actions = n.querySelector('.sr-actions');
@@ -1185,7 +1185,11 @@ enum FavoritesScript {
           function renderAutoBackup() {
             if (!sheet || !sheet.autoText) return;
             var html, btn;
-            if (autoBackup.on && autoBackup.reconnect) {
+            if (autoBackup.manual) {
+              // 5.4: automatic on this iPhone; a copy to iCloud is saved by hand.
+              html = 'Backup: <b>on</b> (this iPhone)' + (autoBackup.lastSaved ? ' · iCloud copy ' + ago(autoBackup.lastSaved).toLowerCase() : ' · no iCloud copy yet');
+              btn = 'Save a copy';
+            } else if (autoBackup.on && autoBackup.reconnect) {
               html = 'Auto-backup: <b>on</b> (this iPhone) · iCloud copy paused';
               btn = 'Reconnect';
             } else if (autoBackup.on) {
@@ -1701,7 +1705,8 @@ enum FavoritesScript {
             var autoBtn = el('button', 'sr-btn', CLOUD + '<span></span>');
             autoBtn.type = 'button';
             autoBtn.addEventListener('click', function () {
-              if (autoBackup.on && autoBackup.reconnect) chooseReconnect(); else chooseAutoBackup();
+              if (autoBackup.manual) native({ op: 'backupCreate' });
+              else if (autoBackup.on && autoBackup.reconnect) chooseReconnect(); else chooseAutoBackup();
             });
             auto.appendChild(autoBtn);
             head.appendChild(auto);
@@ -2518,8 +2523,7 @@ enum FavoritesScript {
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],
-              [CLOUD, 'Back up to iCloud', 'Your Likes and History are always backed up on this iPhone (Files → On My iPhone → Soulection). The iCloud Drive copy keeps them safe even if you delete the app. In Likes, tap Turn on, open a folder in iCloud Drive and tap Open. After you put the app back, tap your backup file when it asks.'],
-              [CLOUD, 'iCloud backup paused?', 'Your iPhone can pause the iCloud copy (the copy on this iPhone keeps going). After a new build, tap Reconnect and tap Soulection Radio Backup.json. It then stays connected.']
+              [CLOUD, 'Back up to iCloud', 'Your Likes and History are always backed up on this iPhone (Files → On My iPhone → Soulection). The iCloud Drive copy keeps them safe even if you delete the app. In Likes, tap Save a copy now and then, pick a folder in iCloud Drive and tap Save (Replace if it asks). After you put the app back, tap your backup file when it asks.']
             ];
           }
           function helpListHTML() {

@@ -421,7 +421,7 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     private var autoBackupTask: Task<Void, Never>?
 
     private var autoBackupError = false
-    private enum PickerPurpose { case importFile, pickFolder }
+    private enum PickerPurpose { case importFile, pickFolder, saveCopy }
     private var pickerPurpose: PickerPurpose = .importFile
 
 
@@ -454,6 +454,25 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
         }
         guard let file = backupFile() else { return nil }
         return (file, file)
+    }
+
+    /// Save a copy: the Save screen with the current backup (a copy; nothing stays linked).
+    private func saveCopyToFiles() {
+        guard let presenter = presenter() else { return }
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(Self.autoBackupFileName)
+        do {
+            try store.backupData().write(to: temp, options: .atomic)
+        } catch {
+            toast("Couldn't make the backup copy.")
+            return
+        }
+        pickerPurpose = .saveCopy
+        let picker = UIDocumentPickerViewController(forExporting: [temp], asCopy: true)
+        picker.delegate = self
+        if let path = UserDefaults.standard.string(forKey: Self.folderPathKey) {
+            picker.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
+        }
+        presenter.present(picker, animated: true)
     }
 
     /// Reconnect / turn on / restore: pick the folder the backup is in (or should go in).
@@ -660,6 +679,23 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     }
 
     private func autoBackupStatusJSON() -> String {
+        // 5.4: iOS on this phone won't let the app keep writing to a file outside it, so there
+        // is no "connected" iCloud backup any more: the copy on this iPhone is automatic and a
+        // copy is saved to iCloud by hand (Save a copy). Old connections are forgotten.
+        if UserDefaults.standard.data(forKey: Self.folderKey) != nil || UserDefaults.standard.data(forKey: Self.fileKey) != nil {
+            UserDefaults.standard.removeObject(forKey: Self.folderKey)
+            UserDefaults.standard.removeObject(forKey: Self.fileKey)
+        }
+        var copy: [String: Any] = ["on": false, "error": false, "reconnect": false, "manual": true]
+        let saved = UserDefaults.standard.double(forKey: Self.lastSavedKey)
+        if saved > 0 { copy["lastSaved"] = saved }
+        if let folder = UserDefaults.standard.string(forKey: Self.folderPathKey) { copy["folder"] = URL(fileURLWithPath: folder).lastPathComponent }
+        copy["restoreOffer"] = store.isEmpty && !UserDefaults.standard.bool(forKey: Self.restoreOfferedKey)
+        if let data = try? JSONSerialization.data(withJSONObject: copy) { return String(decoding: data, as: UTF8.self) }
+        return "{}"
+    }
+
+    private func legacyAutoBackupStatusJSON() -> String {
         let file = backupTarget()?.file
         let on = autoBackupIsOn
         // Backup stays on through an app update. If iOS won't let the app reach the file any
@@ -715,7 +751,8 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         switch pickerPurpose {
-        case .pickFolder: toast(autoBackupIsOn ? "Backup is still paused. It asks again next time you open the app." : "Backup wasn't turned on.")
+        case .pickFolder: break
+        case .saveCopy: toast("No copy saved. Your songs are still backed up on this iPhone.")
         case .importFile: break
         }
     }
@@ -773,9 +810,12 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             guard let seconds = body["seconds"] as? Double, seconds > 0 else { return }
             startSleepTimer(seconds: seconds)
             return
-        case "backupCreate", "restoreBackup", "backupReconnect":
-            // One way for all three: pick the backup's folder.
-            pickBackupFolder()
+        case "backupCreate", "backupReconnect":
+            saveCopyToFiles()
+            return
+        case "restoreBackup":
+            // Read as a copy: the way that works on every phone.
+            pickBackupFile(for: .importFile, asCopy: true)
             return
         case "restoreDismissed":
             UserDefaults.standard.set(true, forKey: Self.restoreOfferedKey)
@@ -1257,6 +1297,13 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
         switch pickerPurpose {
         case .pickFolder:
             if url.hasDirectoryPath { usePickedFolder(url) } else { usePickedFile(url) }
+            return
+        case .saveCopy:
+            UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: Self.folderPathKey)
+            UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: Self.lastSavedKey)
+            store.addedSinceBackup = 0
+            send()
+            toast("Saved a copy to \(url.deletingLastPathComponent().lastPathComponent).")
             return
         case .importFile:
             break
