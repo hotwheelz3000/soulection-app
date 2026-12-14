@@ -5,7 +5,7 @@ name: Build IPA
 # don't build (they open PRs instead), nor do pushes that only change a README or
 # Claude skills.
 #
-# A version tag (v5.4) builds that commit and publishes it as its own release with a
+# A version tag (v5.4), or a manual run with "stable" set to one, builds that commit and publishes it as its own release with a
 # download link that never changes: the stable build. "latest" isn't touched.
 on:
   push:
@@ -15,6 +15,11 @@ on:
       - '**/README.md'
       - '.claude/**'
   workflow_dispatch:
+    inputs:
+      stable:
+        description: 'Publish this run as a stable release with this tag (for example v5.4); empty for a normal build'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -337,13 +342,14 @@ jobs:
       # RELEASE_NOTES.md plus the build time. A release left as a draft (it happened once)
       # is published at the end, so the download link always works.
       - name: Publish stable release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.stable != '')
         env:
           GH_TOKEN: ${{ github.token }}
           APP_NAME: ${{ steps.app.outputs.name }}
           version: ${{ steps.info.outputs.version }}
+          STABLE_INPUT: ${{ inputs.stable }}
         run: |
-          tag="${GITHUB_REF#refs/tags/}"
+          tag="${STABLE_INPUT:-${GITHUB_REF#refs/tags/}}"
           stable="$APP_NAME-${version:-${tag#v}}.ipa"
           cp -p "xtool/$APP_NAME.ipa" "xtool/$stable"
           # This version's section of the release notes (up to the next version heading).
@@ -351,6 +357,7 @@ jobs:
           [ -s stable-notes.txt ] || echo "Soulection Radio ${version:-${tag#v}}" > stable-notes.txt
           gh release delete "$tag" --yes || true
           gh release create "$tag" "xtool/$stable" \
+            --target "$GITHUB_SHA" \
             --title "Soulection Radio ${version:-${tag#v}} (stable)" \
             --notes-file stable-notes.txt \
             --latest=false

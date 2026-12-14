@@ -6,7 +6,7 @@ An unofficial iPhone and iPad app for [Soulection Radio](https://radio.soulectio
 
 ## Download
 
-**Stable:** [SoulectionRadio-5.4.ipa](https://github.com/hotwheelz3000/soulection-app/releases/download/v5.4/SoulectionRadio-5.4.ipa), a tested build whose link never changes. Pushing a version tag (`v5.4`) publishes one.
+**Stable:** [SoulectionRadio-5.4.ipa](https://github.com/hotwheelz3000/soulection-app/releases/download/v5.4/SoulectionRadio-5.4.ipa), a tested build whose link never changes. A version tag (`v5.4`), or running the build by hand with "stable" set to one, publishes one.
 
 **Newest build:** **[Download Soulection Radio](https://github.com/hotwheelz3000/soulection-app/releases/latest)**: open the link, then tap the `.ipa` file under **Assets** (named with the version and build, e.g. `SoulectionRadio-5.0-24.ipa`; the first build of a version has no build number).
 
