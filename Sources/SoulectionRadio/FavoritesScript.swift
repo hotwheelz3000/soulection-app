@@ -869,9 +869,11 @@ enum FavoritesScript {
 
           // Share, or find the song on Spotify / Apple Music.
           var menuTrigger = null; // the ... button whose menu is open
-          // Share, Spotify, Apple Music for a song: [label, action, icon, spoken label].
+          // Play next, Share, Spotify, Apple Music for a song: [label, action, icon, spoken label].
           function songButtons(f) {
-            return [
+            var canQueue = f && typeof f.episodeURL === 'string' && f.start != null &&
+              !(playlist && playlist.current && playlist.current.id === f.id);
+            return (canQueue ? [['Play next', function () { playNext(f); }, PLAYNEXT, 'Play ' + (f.song || 'this song') + ' next']] : []).concat([
               ['Share', function () {
                 var url = 'https://radio.soulection.com' + (f.episodeURL || '');
                 var when = f.start != null ? ' at ' + clock(f.start) : '';
@@ -880,7 +882,7 @@ enum FavoritesScript {
               // The app opens the song in Spotify (its search) or Apple Music (the song itself).
               ['Spotify', function () { native({ op: 'findSong', service: 'spotify', song: f.song || '', artist: f.artist || '' }); }, NOTE, 'Find on Spotify'],
               ['Apple Music', function () { native({ op: 'findSong', service: 'apple', song: f.song || '', artist: f.artist || '' }); }, NOTE, 'Find on Apple Music']
-            ];
+            ]);
           }
           function songActions(f, extra, trigger) {
             if (trigger && menuTrigger === trigger && note) { hideNote(); return; } // tap again: close
@@ -2468,15 +2470,21 @@ enum FavoritesScript {
           function attachMixHold(btn) {
             var held = false, timer = null;
             btn.setAttribute('title', 'Mixtape (press and hold to choose Random or Smart)');
-            btn.addEventListener('touchstart', function () {
+            var x0 = 0, y0 = 0;
+            btn.addEventListener('touchstart', function (e) {
               held = false;
               clearTimeout(timer);
+              x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
               timer = setTimeout(function () { held = true; chooseMixKind(btn); }, 450);
             }, { passive: true });
             var cancel = function () { clearTimeout(timer); };
             btn.addEventListener('touchend', cancel);
             btn.addEventListener('touchcancel', cancel);
-            btn.addEventListener('touchmove', cancel, { passive: true });
+            // A finger always moves a little while holding: only a real slide cancels.
+            btn.addEventListener('touchmove', function (e) {
+              var t = e.touches[0];
+              if (Math.abs(t.clientX - x0) > 12 || Math.abs(t.clientY - y0) > 12) cancel();
+            }, { passive: true });
             btn.addEventListener('contextmenu', function (e) { e.preventDefault(); chooseMixKind(btn); });
             btn.addEventListener('click', function (e) {
               if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); }
@@ -2517,7 +2525,7 @@ enum FavoritesScript {
               [NOTE, 'New show alerts', 'You get a notification when a new show is out. For it to work while the app is closed, keep Background App Refresh on (Settings → General) and leave the app in the app switcher instead of swiping it away.'],
               [PLAYBIG, 'Big player', 'Tap or swipe up on the player at the bottom for big art and controls; swipe down to close. Swipe the player at the bottom left or right to skip songs. Tap Playing from to open the show, or AirPlay to play on a speaker or TV.'],
               [NOTE, 'Up Next', 'In the big player, tap Up Next to see the songs coming up. Tap one to jump to it.'],
-              [NEXT, 'Play next', 'Swipe a song right (in Up Next, a show’s songs or Songs search) and it plays when the current song ends; the newest one goes first. They wait in Up Next under Playing next: swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.'],
+              [NEXT, 'Play next', 'Swipe a song right (in Up Next, a show’s songs or Songs search), or tap ••• on a song in Likes or History and tap Play next. It plays when the current song ends; the newest one goes first. They wait in Up Next under Playing next: swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.'],
               [REPEAT, 'Repeat', 'The button right of Next: tap for Repeat all (a show starts over at its end, Likes and History after the last song), again for Repeat one (the song loops), again for off.'],
               [PLAYBIG, 'Show colors', 'The app takes its colors from the playing show’s cover and changes smoothly with each show; text always stays easy to read. Turn on Reduce Transparency in Settings for solid panels instead of glass.'],
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
@@ -3758,20 +3766,29 @@ enum FavoritesScript {
                   avoid: avoid ? avoid.episodeURL || '' : ''
                 });
               } catch (e) { delete smartReqs[id]; resolve(null); return; }
-              setTimeout(function () { if (smartReqs[id]) { delete smartReqs[id]; resolve(null); } }, 4000);
+              setTimeout(function () { if (smartReqs[id]) { delete smartReqs[id]; resolve({ reason: 'slow' }); } }, 8000);
             });
           }
           function smartPicked(id, pick) {
             var r = smartReqs[id];
             if (!r) return;
             delete smartReqs[id];
-            r(pick && typeof pick.path === 'string' && /^\/episodes\/[^/?#]+$/.test(pick.path) ? pick : null);
+            r(pick && typeof pick.path === 'string' && /^\/episodes\/[^/?#]+$/.test(pick.path) ? pick : { reason: (pick && pick.reason) || 'none' });
           }
           function smartSong(avoid, tries) {
             tries = tries || 0;
             return askSmart(avoid).then(function (pick) {
-              if (!pick) {
-                if (!smartNoteShown) { smartNoteShown = true; showToast('Smart Mixtape needs a few more shows and Likes. Playing random songs for now.'); }
+              if (!pick.path) {
+                // Not ready on the first ask (the app still starting up): ask once more.
+                if (pick.reason !== 'notEnough' && tries < 1) {
+                  return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return smartSong(avoid, tries + 1); });
+                }
+                if (!smartNoteShown) {
+                  smartNoteShown = true;
+                  showToast(pick.reason === 'notEnough'
+                    ? 'Smart Mixtape needs a few more shows and Likes. Playing random songs for now.'
+                    : 'No related song found right now: this one\'s random.');
+                }
                 return randomSong(0, avoid);
               }
               return songFromPage(pick.path, pick.start).catch(function (err) {
@@ -4129,6 +4146,7 @@ enum FavoritesScript {
           var scrubbing = null; // {t} while dragging the progress bar
           var PREV = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>';
           var NEXT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>';
+          var PLAYNEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M3 12h11M3 18h7"/><path d="M16 15l5 3-5 3z" fill="currentColor"/></svg>';
           var REPEAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg>';
           var REPEAT_ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/><path d="M11 10.5l1.5-1v5" stroke-width="1.8"/></svg>';
           var PLAYBIG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';

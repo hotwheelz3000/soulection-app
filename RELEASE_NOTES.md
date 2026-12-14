@@ -3,7 +3,7 @@
 Everything since 5.2.2, tested and settled.
 
 **New**
-- **Play next.** Swipe a song right in Up Next, a show's song list or Songs search, and it plays when the current song ends (newest first). Queued songs wait in Up Next under Playing next; swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.
+- **Play next.** Swipe a song right in Up Next, a show's song list or Songs search (or tap ••• on a song in Likes or History, then Play next), and it plays when the current song ends (newest first). Queued songs wait in Up Next under Playing next; swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.
 - **Repeat.** The button right of Next in the big player: Repeat all (a show starts over at its end; Likes and History after the last song), Repeat one (the song loops), or off. Remembered.
 - **Smart Mixtape.** Press and hold the cassette to choose Random (songs from any show) or Smart (songs related to your Likes). Smart plays random songs until it knows about 20 shows and 10 Likes.
 - **Songs search.** In Likes, tap Songs to search the tracklists of every show you've opened or played. Small typos still find the song.
@@ -11,7 +11,7 @@ Everything since 5.2.2, tested and settled.
 
 **Better**
 - **Simpler backup.** Your Likes and History are backed up on this iPhone after every change (Files → On My iPhone → Soulection), nothing to set up. For a copy in iCloud Drive, tap **Save a copy** in Likes now and then (the app reminds you). No more Reconnect: iOS on this phone won't let the app keep a link to a file in iCloud, so it doesn't try. Restore: tap Pick my backup, then your backup file.
-- **Calls.** The music carries on after a phone call; after a long call, when you come back to the app (within half an hour).
+- **Calls.** The music carries on after a phone call, also one you make; after a long call, when you come back to the app (within half an hour).
 - **Every message that waits for an answer has a close X** (like the Mixtape choice).
 - **The welcome page and "?" list explain every feature.**
 

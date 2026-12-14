@@ -107,13 +107,13 @@ final class Enhance {
         let likedIDs = likes.compactMap { $0["id"] as? String }
         let recent = (body["recent"] as? [String] ?? []).prefix(2000)
         let avoid = body["avoid"] as? String ?? ""
-        var answer = "null"
-        if let pick = library.smartPick(likedArtists: artists, skip: likedIDs + recent, avoid: avoid),
-           let data = try? JSONSerialization.data(withJSONObject: ["path": pick.path, "start": pick.start]),
-           let json = String(data: data, encoding: .utf8)
-        {
-            answer = json
+        // A song, or why there isn't one: not enough to go on yet, or nothing new nearby.
+        var reply: [String: Any] = ["reason": artists.count < 10 || library.showCount < 20 ? "notEnough" : "none"]
+        if let pick = library.smartPick(likedArtists: artists, skip: likedIDs + recent, avoid: avoid) {
+            reply = ["path": pick.path, "start": pick.start]
         }
+        var answer = "null"
+        if let data = try? JSONSerialization.data(withJSONObject: reply), let json = String(data: data, encoding: .utf8) { answer = json }
         webView?.evaluateJavaScript("window.__soulectionFavorites && window.__soulectionFavorites.smartPicked(\(id), \(answer));", completionHandler: nil)
     }
 
