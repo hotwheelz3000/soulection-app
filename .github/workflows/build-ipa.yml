@@ -137,6 +137,13 @@ jobs:
         run: python3 scripts/check-js.py Sources
 
       # The page script against a fake Soulection page and player (Play next, Repeat, messages).
+      # The test tool (Playwright for Python) is kept between builds instead of downloaded
+      # every time.
+      - name: Cache test tool
+        uses: actions/cache@v5
+        with:
+          path: ~/Library/Caches/pip
+          key: pip-playwright-${{ runner.os }}-v1
       - name: Mock tests
         run: |
           python3 -m pip install --quiet --break-system-packages playwright 2>/dev/null || python3 -m pip install --quiet playwright
@@ -350,12 +357,17 @@ jobs:
           STABLE_INPUT: ${{ inputs.stable }}
         run: |
           tag="${STABLE_INPUT:-${GITHUB_REF#refs/tags/}}"
+          # A stable link never changes: a version that already has its stable release is
+          # left alone (make a new version, like v5.4.1, instead).
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::$tag already has a stable release; its download link never changes. Use a new version tag."
+            exit 1
+          fi
           stable="$APP_NAME-${version:-${tag#v}}.ipa"
           cp -p "xtool/$APP_NAME.ipa" "xtool/$stable"
           # This version's section of the release notes (up to the next version heading).
           awk '/^## /{if(found)exit} /^## .*'"${version:-${tag#v}}"'/{found=1} found' RELEASE_NOTES.md > stable-notes.txt || true
           [ -s stable-notes.txt ] || echo "Soulection Radio ${version:-${tag#v}}" > stable-notes.txt
-          gh release delete "$tag" --yes || true
           gh release create "$tag" "xtool/$stable" \
             --target "$GITHUB_SHA" \
             --title "Soulection Radio ${version:-${tag#v}} (stable)" \
