@@ -127,6 +127,12 @@ jobs:
       - name: Check injected JavaScript
         run: python3 scripts/check-js.py Sources
 
+      # The page script against a fake Soulection page and player (Play next, Repeat, messages).
+      - name: Mock tests
+        run: |
+          python3 -m pip install --quiet --break-system-packages playwright 2>/dev/null || python3 -m pip install --quiet playwright
+          python3 scripts/mock-test.py
+
       # Rust core (rust/), only when the repo has one. Cached, so later builds only
       # recompile what changed.
       - name: Cache Rust build
