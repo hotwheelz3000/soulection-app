@@ -1,16 +1,24 @@
-## Soulection Radio 5.3
+## Soulection Radio 5.4 (stable)
 
-- **Repeat.** A repeat button to the right of Next in the big player, like YouTube Music: tap for Repeat all (a show starts over at its end; Likes and History start over after the last song), again for Repeat one (the song loops), again for off. It's remembered.
-- **Smart Mixtape.** Press and hold the cassette to choose Random (songs from any show) or Smart (songs related to your Likes: by artists you like, and artists who play in the same shows). Smart gets better as you play more shows; until it knows about 20 shows and 10 Likes it plays random songs and tells you.
-- **Typo-proof Songs search.** Small typos still find the song ("chloe timbalnd"). Exact matches come first.
-- **Sharper show colors.** The app reads covers the way your eye does: white logos and dark edges no longer water down the colors, and the accent comes from the cover's real color (peach instead of grey on #754).
-- **Fixes.** The big player no longer flickers for several seconds after it opens (every other frame showed it half open). The music carries on after a phone call, also a long one (then when you come back to the app, within half an hour). Closing the player from Up Next no longer shows the cover through the list, and there's no white box around Up Next's arrow after a tap. Up Next names the show ("From Show #754"). Up Next no longer flickers while music plays. Pressing back right after a queued song starts no longer leaves the music stopped behind the spinning logo. The welcome page and "?" list explain every feature.
-- **Play next.** Like YouTube Music: swipe a song right in Up Next, in a show's song list or in Songs search, and it plays as soon as the song you're hearing ends. Swipe more and the newest goes first. They wait in Up Next under "Playing next" (swipe one left to take it out); skipping goes to them too. Up Next keeps the rest of the show (or Likes, History or Mixtape) under them, and afterwards that picks up where it was.
-- **Liquid Glass.** The top bar, the mini player, the Likes panel and messages are see-through glass with a soft light edge, so the page shows through as you scroll. The mini player runs flush into the bottom of the screen. Turn on Reduce Transparency in Settings and the glass goes solid.
-- **Show colors.** The whole app (the page, tracklists, glass, outlines, big player and progress bars) takes its color from the playing show's cover and changes smoothly when the show does. Dark covers get a deep tint of their main color (navy, plum, rust) instead of black. Text stays easy to read on every color, and the blue tracklist times brighten just enough to read on each one.
-- **Songs search.** In the Likes panel, tap **Songs** and type in the search box at the top to search the tracklists of every show you've opened or played for a song or artist. Tap a result and the show plays from that song. It's in the "?" panel too.
-- **Smoother big player.** Opening and closing the big player draws fewer frames' worth of work (the cover is scaled on the graphics chip, and the page is laid out once per frame), so it moves more smoothly at the same speed, and it always lands on the mini player at the bottom, even when the site rebuilds the mini player as it closes.
-- **Top buttons stay put.** After the Likes panel had been open, a page without the site's search bar could take the top buttons (Back, Home, Likes, dice and the rest) with it, and they were missing when you went back. They now always come back to the top bar.
+Everything since 5.2.2, tested and settled.
+
+**New**
+- **Play next.** Swipe a song right in Up Next, a show's song list or Songs search, and it plays when the current song ends (newest first). Queued songs wait in Up Next under Playing next; swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.
+- **Repeat.** The button right of Next in the big player: Repeat all (a show starts over at its end; Likes and History after the last song), Repeat one (the song loops), or off. Remembered.
+- **Smart Mixtape.** Press and hold the cassette to choose Random (songs from any show) or Smart (songs related to your Likes). Smart plays random songs until it knows about 20 shows and 10 Likes.
+- **Songs search.** In Likes, tap Songs to search the tracklists of every show you've opened or played. Small typos still find the song.
+- **Show colors and Liquid Glass.** The app takes its colors from the playing show's cover, read the way your eye sees it, and the top bar, mini player, panels and Up Next are glass. Reduce Transparency makes them solid.
+
+**Better**
+- **Backup stays connected.** Backup now keeps a pass to its folder (pick the folder, tap Open), so it stays connected every time you open the app. After a new build it asks once to reconnect, every time you open the app until you do.
+- **Calls.** The music carries on after a phone call; after a long call, when you come back to the app (within half an hour).
+- **Every message that waits for an answer has a close X** (like the Mixtape choice).
+- **The welcome page and "?" list explain every feature.**
+
+**Fixed**
+- The big player no longer flickers after it opens, Up Next no longer flickers while music plays, and closing the player from Up Next no longer shows the cover through the list.
+- Pressing back right after a queued song starts no longer leaves the music stopped.
+- No white box around Up Next's arrow after a tap; Up Next names the show.
 
 ## Soulection Radio 5.2.2
 

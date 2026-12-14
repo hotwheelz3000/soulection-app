@@ -986,7 +986,6 @@ enum FavoritesScript {
               wasPlayingBeforeCall = true;
               return window.__soulectionFavorites.interrupted(false);
             },
-            pickSavedFile: function (restored, reason) { pickSavedFileNote(restored, reason); },
             // Songs search (the app): play a show from a song, carrying on through the show.
             playAt: function (path, t) {
               if (typeof path !== 'string' || !/^\/episodes\/[^/?#]+$/.test(path)) return;
@@ -1182,16 +1181,6 @@ enum FavoritesScript {
               '<div>Already have a backup? Pick the folder it\'s in: its songs come back. The app keeps the backup in that folder up to date from then on.</div>',
               [['Pick a folder', function () { native({ op: 'backupCreate' }); }, CLOUD], ['Cancel', null]]);
           }
-          // Only when iOS won't let the app write to a picked backup file: the save screen opens
-          // next, and saving it back once keeps backup going.
-          function pickSavedFileNote(restored, reason) {
-            showNote('<div class="sr-note-title">' + (restored > 0 ? 'Restored ' + restored + (restored === 1 ? ' song' : ' songs') : 'Backup read') + '. One more step</div>' +
-              (reason
-                ? '<div>Your iPhone didn\'t let the app update that file directly. To keep backing up, save it back: choose the same folder, tap Save, then tap Replace.</div>'
-                : '<div>Now save it back: choose the same folder, tap Save, then tap <b>Replace</b>. iOS asks because the file is already there; replacing it updates it with your newest songs. Backup carries on from there.</div>') +
-              (reason ? '<div class="sr-note-why">What iOS said: ' + esc(reason) + '</div>' : ''), 15000);
-          }
-
           function renderAutoBackup() {
             if (!sheet || !sheet.autoText) return;
             var html, btn;

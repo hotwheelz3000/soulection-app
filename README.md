@@ -59,9 +59,9 @@ With a free Apple ID the app stops opening after 7 days; install it again the sa
 
 **Backup**
 - **On this iPhone, always:** `Soulection Radio Backup.json` in Files → **On My iPhone → Soulection**, updated after every change. Nothing to set up; it survives updates but not deleting the app.
-- **iCloud Drive (turn it on once):** in Likes, tap **Turn on** → **Save a backup file**, pick a folder in iCloud Drive and tap **Save**. That file is kept up to date and survives deleting the app or switching phones.
-- **If the iCloud copy pauses,** you'll get a reminder at most once a week: tap **Reconnect**, pick the file, then save it back to the same folder (**Save**, then **Replace**; Replace just updates it). Or tap **New backup**.
-- **After a reinstall,** tap **Pick my backup file** when the app asks. Your songs come back and backup carries on.
+- **iCloud Drive (turn it on once):** in Likes, tap **Turn on** → **Pick a folder**, choose a folder in iCloud Drive and tap **Open**. The app keeps `Soulection Radio Backup.json` in it up to date; it survives deleting the app or switching phones. The app keeps a pass to the folder, so it stays connected between launches.
+- **After a new build,** iOS sees a newly signed app, so the app asks (each time it opens, until done): tap **Reconnect**, pick the same folder, tap **Open**.
+- **After a reinstall,** tap **Pick my backup folder** when the app asks. Your songs come back and backup carries on.
 - **What's in it:** Likes, History and Continue listening.
 - **Export / Import** for one-off copies.
 
@@ -115,5 +115,5 @@ https://github.com/hotwheelz3000/soulection-app/releases/download/latest/source.
 ## Checks before each build
 
 - **JavaScript check:** `scripts/check-js.py` runs `node --check` on every script held in a Swift multi-line string. A syntax error stops the build and points at the Swift file and line.
-- **Mock tests:** before a change goes out, the injected JavaScript is run in headless Chromium against a mock of the site (playback, likes, playlists, panels, resume) with an axe-core accessibility scan. These run in the Claude Code session, not in the build.
+- **Mock tests:** `scripts/mock-test.py` runs the page script in Chrome against a fake episode page and a fake player and checks Play next, Repeat one and all, and the close X on messages. They run in every build; a failure stops it.
 - **Dependabot:** `.github/dependabot.yml` opens a pull request each week when the build's GitHub Actions or Rust packages have updates. Merge it to update.
