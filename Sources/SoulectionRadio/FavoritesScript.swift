@@ -575,6 +575,9 @@ enum FavoritesScript {
             '.sr-item .sr-heart{font-size:23px;padding:10px;margin-right:-10px}',
             '.sr-empty{padding:24px 12px;text-align:center;color:' + MUTED + '}',
             'html.sr-lock,html.sr-lock body{overflow:hidden}',
+            // A show page's tracklist doesn't scroll in its own box: it's shown in full and the
+            // page scrolls (one scroll, not two).
+            '[data-sr-unscroll]{overflow:visible!important;max-height:none!important;height:auto!important}',
             // The big player doesn't use sr-lock: switching the page's scrolling off and on makes
             // the phone redraw the whole page, and the covers behind then flashed in while it
             // closed. Only the top bar is hidden (it sits above the player); touches are kept
@@ -1234,11 +1237,26 @@ enum FavoritesScript {
             if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l);
           }
 
+          // The site puts the tracklist in a box that scrolls on its own, inside the scrolling
+          // page. Every box between the rows and the page that scrolls is opened out, so the
+          // whole list shows and only the page scrolls. Boxes that also hold the show's header
+          // are left alone (that's the page itself).
+          function unscrollTracklist(row) {
+            var first = row.parentElement;
+            if (!first || first.__srUnscroll) return;
+            first.__srUnscroll = true;
+            for (var n = first; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+              if (n.querySelector('#episode-card-header, h1')) break;
+              if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) n.setAttribute('data-sr-unscroll', '');
+            }
+          }
+
           function renderRowHearts() {
             var path = episodePath();
             if (!path) return;
             var rows = pageRows();
             if (!rows.length) return;
+            unscrollTracklist(rows[0].row);
             var info = null;
             rows.forEach(function (r, i) {
               if (!r.row.hasAttribute('data-sr-row')) r.row.setAttribute('data-sr-row', '');
