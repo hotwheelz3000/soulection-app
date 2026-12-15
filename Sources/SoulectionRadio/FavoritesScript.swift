@@ -575,6 +575,11 @@ enum FavoritesScript {
             '.sr-item .sr-heart{font-size:23px;padding:10px;margin-right:-10px}',
             '.sr-empty{padding:24px 12px;text-align:center;color:' + MUTED + '}',
             'html.sr-lock,html.sr-lock body{overflow:hidden}',
+            // The big player doesn't use sr-lock: switching the page's scrolling off and on makes
+            // the phone redraw the whole page, and the covers behind then flashed in while it
+            // closed. Only the top bar is hidden (it sits above the player); touches are kept
+            // off the page by the player itself.
+            'html.sr-np-up .sr-appbar{visibility:hidden}',
             // Backup: Export/Import row in the sheet, a reminder card and short messages.
             '.sr-backup{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;line-height:16px;color:' + MUTED + '}',
             '.sr-backup .sr-btn{padding:7px 12px;font-size:13px;line-height:18px;gap:6px}',
@@ -4439,9 +4444,9 @@ enum FavoritesScript {
           var fpClosing = false;
           function setClosing(on) {
             fpClosing = on;
-            // The page behind is let go right away, so it's already in its final spot.
-            if (on) document.documentElement.classList.remove('sr-lock');
-            else if (fp && isPlayerOpen()) document.documentElement.classList.add('sr-lock');
+            // The top bar comes back as soon as closing starts (the card uncovers it first).
+            if (on) document.documentElement.classList.remove('sr-np-up');
+            else if (fp && isPlayerOpen()) document.documentElement.classList.add('sr-np-up');
           }
           function setProgress(p) {
             fpP = p;
@@ -4752,7 +4757,7 @@ enum FavoritesScript {
               fp.root.hidden = false;
               fp.root.classList.add('sr-open');
               dialogOpened(fp.root, closePlayer);
-              document.documentElement.classList.add('sr-lock');
+              document.documentElement.classList.add('sr-np-up');
               renderPlayer();
               setProgress(0);
               clearInterval(fpTimer);
@@ -4785,13 +4790,15 @@ enum FavoritesScript {
             fpTravel = playerTravel();
             animateTo(0, 0, finishClose);
           }
-          // The page can't scroll while html has sr-lock (a panel or the full player is open).
+          // The page can't scroll while html has sr-lock (a panel is open); sr-np-up hides the top bar
+          // under the big player.
           // If coming back from the background left it on with nothing open, take it off.
           function healScrollLock() {
             if (fp && isPlayerOpen() && fpP < 0.02 && fpAnim == null) finishClose();
             var anyOpen = isOpen() || isPlayerOpen() || welcomeOpen ||
               panelIsOpen(helpPanel) || panelIsOpen(sleepPanel);
             if (!anyOpen && document.documentElement.classList.contains('sr-lock')) document.documentElement.classList.remove('sr-lock');
+            if (!isPlayerOpen()) document.documentElement.classList.remove('sr-np-up');
           }
           // Closes the player instantly (no animation; the music isn't touched).
           function closePlayerNow() {
@@ -4889,7 +4896,7 @@ enum FavoritesScript {
             fp.root.classList.remove('sr-open');
             fp.root.hidden = true;
             fpP = 0;
-            document.documentElement.classList.remove('sr-lock');
+            document.documentElement.classList.remove('sr-np-up');
             clearInterval(fpTimer);
             fpTimer = null;
           }
@@ -5027,6 +5034,10 @@ enum FavoritesScript {
             }, { passive: true });
             fp.root.addEventListener('touchmove', function (e) {
               if (scrubbing) return;
+              // Nothing under the player scrolls: only the Up Next list may (it keeps its own
+              // scrolling to itself).
+              var inList = e.target.closest && e.target.closest('.sr-np-songs-list');
+              if (!inList && e.cancelable) e.preventDefault();
               var y = e.touches[0].clientY, ddy = y - y0, ddx = e.touches[0].clientX - x0;
               if (!mode) {
                 if (Math.abs(ddy) < 8 && Math.abs(ddx) < 8) return;
