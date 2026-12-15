@@ -4695,7 +4695,7 @@ enum FavoritesScript {
             // short of 1, where every style is still one that can be animated).
             var near = target >= 1 ? 0.9999 : target;
             var frames = {};
-            var stepEvery = Math.max(1, Math.round(ps.length / 30));
+            var stepEvery = Math.max(1, Math.round(ps.length / 16));
             var samples = [];
             for (var i = 0; i < ps.length; i += stepEvery) samples.push(i);
             if (samples[samples.length - 1] !== ps.length - 1) samples.push(ps.length - 1);
@@ -4715,10 +4715,19 @@ enum FavoritesScript {
             Object.keys(frames).forEach(function (name) {
               var d = frames[name];
               if (d.list.length < 2 || !d.el.isConnected) return;
-              try { anims.push(d.el.animate(d.list, { duration: total, easing: 'linear', fill: 'forwards' })); } catch (e) {}
+              try { var x = d.el.animate(d.list, { duration: total, easing: 'linear', fill: 'forwards' }); x.pause(); anims.push(x); } catch (e) {}
             });
             var a = fpAnim = { anims: anims, ps: ps, vs: vs, start: performance.now(), frame: frameMs, timer: 0 };
             fpP = target;
+            // Started together on the next frame, from the very beginning: working out the
+            // keyframes takes a moment, and animations started before it was done jumped ahead
+            // (closing froze for a few frames, then skipped halfway).
+            requestAnimationFrame(function () {
+              if (fpAnim !== a) return;
+              anims.forEach(function (x) { try { x.currentTime = 0; x.play(); } catch (e) {} });
+              a.start = performance.now();
+              a.timer = setTimeout(finish, total + 30);
+            });
             function finish() {
               if (fpAnim !== a) return;
               fpAnim = null;
@@ -4728,7 +4737,6 @@ enum FavoritesScript {
               anims.forEach(function (x) { try { x.cancel(); } catch (e) {} });
               if (done) done();
             }
-            a.timer = setTimeout(finish, total + 30);
           }
           // Shows the player (at the current progress) so a drag or animation can move it.
           function beginPlayerDrag() {
