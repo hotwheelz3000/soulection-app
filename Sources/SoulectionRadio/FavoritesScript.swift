@@ -1246,8 +1246,9 @@ enum FavoritesScript {
           // build that moved them from JavaScript was choppy and flung too far.
           function scrollHandoff(row) {
             var list = null;
+            // (A box the app has locked counts too: locking hides its scrolling.)
             for (var n = row.parentElement; n && n !== document.body; n = n.parentElement) {
-              if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) { list = n; break; }
+              if (n.hasAttribute('data-sr-lockscroll') || /(auto|scroll)/.test(getComputedStyle(n).overflowY)) { list = n; break; }
             }
             if (!list) return;
             function topY() {
@@ -1268,21 +1269,27 @@ enum FavoritesScript {
             }
             if (list.__srHandoff) { list.__srSync(); return; }
             list.__srHandoff = true;
-            var page = null;
-            for (var m = list.parentElement; m && m !== document.body; m = m.parentElement) {
-              if (/(auto|scroll)/.test(getComputedStyle(m).overflowY) && m.scrollHeight > m.clientHeight + 1) { page = m; break; }
+            // Can anything around the box still scroll further down (the page, wherever it
+            // scrolls)?
+            function pageCanGoOn() {
+              var se = document.scrollingElement || document.documentElement;
+              for (var m = list.parentElement; m; m = m.parentElement) {
+                var scrolls = m === se || /(auto|scroll)/.test(getComputedStyle(m).overflowY);
+                if (scrolls && m.scrollHeight - m.clientHeight - m.scrollTop > 2) return true;
+                if (m === se) break;
+              }
+              return false;
             }
             function sync() {
               if (!list.isConnected) return;
-              var se = page || document.scrollingElement;
-              var top = page ? page.scrollTop : window.scrollY;
-              var max = page ? page.scrollHeight - page.clientHeight : se.scrollHeight - window.innerHeight;
               // The box fills the space, or the page can't go any further.
-              var ready = list.getBoundingClientRect().top <= topY() + 2 || top >= max - 2;
+              var ready = list.getBoundingClientRect().top <= topY() + 2 || !pageCanGoOn();
               if (list.hasAttribute('data-sr-lockscroll') === ready) list.toggleAttribute('data-sr-lockscroll', !ready);
             }
             list.__srSync = sync;
-            (page || window).addEventListener('scroll', sync, { passive: true });
+            // Any scroll on the page, whichever part of it scrolls.
+            document.addEventListener('scroll', function (e) { if (e.target !== list) sync(); }, { capture: true, passive: true });
+            window.addEventListener('resize', sync, { passive: true });
             sync();
           }
 
