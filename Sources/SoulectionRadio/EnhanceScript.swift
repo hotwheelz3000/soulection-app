@@ -46,9 +46,9 @@ enum EnhanceScript {
             // the covers behind flash as the big player closed). The site's mini player needs it
             // set; the app's own surfaces already have it.
             '.sr-glass-mini{background:var(--sr-art) !important}',
-            // The mini players sit on the bottom of the screen: no line there, so they run
-            // flush into the screen's edge.
-            '.sr-ready,.sr-glass-mini{border-bottom-color:transparent !important}',
+            // The mini players have no outline (5.5): the border stays (so nothing shifts) but
+            // is see-through.
+            '.sr-ready,.sr-glass-mini{border-color:transparent !important;box-shadow:none !important;outline:none !important}',
 
             // Progress: the show's accent.
             '.sr-np-fill,.sr-np-knob,.sr-ready-knob,.sr-mo-fill,.sr-mo-knob{background:var(--sr-accent) !important}'
