@@ -1,4 +1,4 @@
-## Soulection Radio 5.4.1
+## Soulection Radio 5.5
 
 - **Smoother big player.** Opening and closing the big player is now run by the phone's own animation engine (same look and speed), which stops the flicker some openings had: the cover floating over the page every other frame for a few seconds.
 - **Tidier inside.** The leftover code from the old iCloud connection is gone (backup works as in 5.4: automatic on this iPhone, Save a copy for iCloud).
