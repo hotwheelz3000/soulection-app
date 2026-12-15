@@ -4,7 +4,7 @@
 - **Closing fixed.** Closing no longer freezes for a moment and then skips ahead, and the covers behind the player no longer flash in while it shrinks.
 - **No more Liquid Glass.** The top bar, mini player, panels, messages, Up Next and Songs search are solid now, in the show's color, so the covers behind no longer flash through them when the big player closes.
 - **No outline on the mini player.** The thin line around the mini player is gone.
-- **One smooth scroll on show pages.** Swiping up on the tracklist first slides the page up until the list fills the screen, then scrolls the songs; swiping down does the reverse. The tracklist looks the same.
+- **Easier scrolling on show pages.** Swiping on the tracklist first slides the page up until the list fills the screen; after that your swipes scroll the songs, and at the top of the songs a swipe down brings the page back. It's the iPhone's own scrolling, and the tracklist looks the same.
 - **Tidier inside.** The leftover code from the old iCloud connection is gone (backup works as in 5.4: automatic on this iPhone, Save a copy for iCloud).
 
 ## Soulection Radio 5.4 (stable)
