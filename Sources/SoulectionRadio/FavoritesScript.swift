@@ -575,8 +575,6 @@ enum FavoritesScript {
             '.sr-item .sr-heart{font-size:23px;padding:10px;margin-right:-10px}',
             '.sr-empty{padding:24px 12px;text-align:center;color:' + MUTED + '}',
             'html.sr-lock,html.sr-lock body{overflow:hidden}',
-            // A show page's tracklist box doesn't scroll until the page has slid up to it.
-            '[data-sr-lockscroll]{overflow-y:hidden!important}',
             // The big player doesn't use sr-lock: switching the page's scrolling off and on makes
             // the phone redraw the whole page, and the covers behind then flashed in while it
             // closed. Only the top bar is hidden (it sits above the player); touches are kept
@@ -1236,69 +1234,11 @@ enum FavoritesScript {
             if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l);
           }
 
-          // Show page scrolling (5.5). The site's tracklist sits in its own scrolling box inside the
-          // scrolling page, so a drag on it moved one or the other. It keeps its look, but:
-          // - the box is as tall as the screen between the top bar and the mini player;
-          // - until the page has slid up so the box fills that space, the box can't scroll, so a
-          //   swipe on it moves the page; from there on, swipes scroll the songs (and at the top
-          //   of the songs, a swipe down brings the page back).
-          // It's all the phone's own scrolling (the app only switches the box on and off): a
-          // build that moved them from JavaScript was choppy and flung too far.
-          function scrollHandoff(row) {
-            var list = null;
-            // (A box the app has locked counts too: locking hides its scrolling.)
-            for (var n = row.parentElement; n && n !== document.body; n = n.parentElement) {
-              if (n.hasAttribute('data-sr-lockscroll') || /(auto|scroll)/.test(getComputedStyle(n).overflowY)) { list = n; break; }
-            }
-            if (!list) return;
-            function topY() {
-              var bar = document.querySelector('.sr-appbar');
-              var r = bar && bar.getBoundingClientRect();
-              return r && r.height ? Math.max(0, r.bottom) : 0;
-            }
-            function bottomY() {
-              var card = playerCard();
-              var r = card && card.getBoundingClientRect();
-              return r && r.height && r.top > 0 ? r.top : window.innerHeight;
-            }
-            var h = Math.round(bottomY() - topY());
-            if (h > 200 && list.__srH !== h) {
-              list.__srH = h;
-              list.style.setProperty('height', h + 'px', 'important');
-              list.style.setProperty('max-height', h + 'px', 'important');
-            }
-            if (list.__srHandoff) { list.__srSync(); return; }
-            list.__srHandoff = true;
-            // Can anything around the box still scroll further down (the page, wherever it
-            // scrolls)?
-            function pageCanGoOn() {
-              var se = document.scrollingElement || document.documentElement;
-              for (var m = list.parentElement; m; m = m.parentElement) {
-                var scrolls = m === se || /(auto|scroll)/.test(getComputedStyle(m).overflowY);
-                if (scrolls && m.scrollHeight - m.clientHeight - m.scrollTop > 2) return true;
-                if (m === se) break;
-              }
-              return false;
-            }
-            function sync() {
-              if (!list.isConnected) return;
-              // The box fills the space, or the page can't go any further.
-              var ready = list.getBoundingClientRect().top <= topY() + 2 || !pageCanGoOn();
-              if (list.hasAttribute('data-sr-lockscroll') === ready) list.toggleAttribute('data-sr-lockscroll', !ready);
-            }
-            list.__srSync = sync;
-            // Any scroll on the page, whichever part of it scrolls.
-            document.addEventListener('scroll', function (e) { if (e.target !== list) sync(); }, { capture: true, passive: true });
-            window.addEventListener('resize', sync, { passive: true });
-            sync();
-          }
-
           function renderRowHearts() {
             var path = episodePath();
             if (!path) return;
             var rows = pageRows();
             if (!rows.length) return;
-            scrollHandoff(rows[0].row);
             var info = null;
             rows.forEach(function (r, i) {
               if (!r.row.hasAttribute('data-sr-row')) r.row.setAttribute('data-sr-row', '');
@@ -2581,6 +2521,33 @@ enum FavoritesScript {
                 setTimeout(function () { showWelcome(true); }, 320);
               });
               list.appendChild(again);
+              // For fixing the show page's scrolling (5.5): copies how the open show page is
+              // built (the boxes from its tracklist up to the page, with their sizes and scroll
+              // settings) so it can be pasted to the developer. No personal data in it.
+              var layout = el('button', 'sr-btn sr-help-welcome', '<span>Copy page layout</span>');
+              layout.type = 'button';
+              layout.addEventListener('click', function () {
+                var text = pageLayoutReport();
+                var label = layout.querySelector('span');
+                function done(ok) {
+                  label.textContent = ok ? 'Copied. Paste it in the chat' : 'Couldn’t copy';
+                  setTimeout(function () { label.textContent = 'Copy page layout'; }, 2500);
+                }
+                function fallback() {
+                  var t = document.createElement('textarea');
+                  t.value = text; t.setAttribute('readonly', '');
+                  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+                  document.body.appendChild(t); t.select();
+                  var ok = false;
+                  try { ok = document.execCommand('copy'); } catch (e) {}
+                  t.remove(); done(ok);
+                }
+                try {
+                  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+                  else fallback();
+                } catch (e) { fallback(); }
+              });
+              list.appendChild(layout);
               var foot = el('div', 'sr-help-build');
               list.appendChild(foot);
               panel.appendChild(head);
@@ -2598,6 +2565,31 @@ enum FavoritesScript {
             openPanel(helpPanel, closeHelp);
           }
           function closeHelp() { closePanel(helpPanel); }
+          function pageLayoutReport() {
+            var out = ['Soulection layout ' + buildLabel, 'page ' + location.pathname,
+              'window ' + window.innerWidth + 'x' + window.innerHeight + ' scrollY ' + Math.round(window.scrollY)];
+            var se = document.scrollingElement;
+            if (se) out.push('scrollingElement ' + se.tagName + ' sh ' + se.scrollHeight + ' ch ' + se.clientHeight);
+            function box(n) {
+              var cs = getComputedStyle(n), r = n.getBoundingClientRect();
+              var cls = typeof n.className === 'string' ? n.className.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+              return n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (cls ? ' .' + cls : '') +
+                ' | pos ' + cs.position + ' disp ' + cs.display + ' ofy ' + cs.overflowY +
+                ' h ' + cs.height + ' maxh ' + cs.maxHeight + ' minh ' + cs.minHeight + ' flex ' + cs.flex +
+                ' | top ' + Math.round(r.top) + ' rh ' + Math.round(r.height) +
+                ' ch ' + n.clientHeight + ' sh ' + n.scrollHeight + ' st ' + Math.round(n.scrollTop);
+            }
+            var bar = document.querySelector('.sr-appbar');
+            if (bar) out.push('appbar ' + box(bar));
+            var card = typeof playerCard === 'function' ? playerCard() : null;
+            if (card) out.push('mini ' + box(card));
+            var rows = pageRows();
+            if (!rows.length) { out.push('No tracklist rows: open a show page first.'); return out.join('\n'); }
+            out.push('rows ' + rows.length);
+            out.push('row ' + box(rows[0].row));
+            for (var n = rows[0].row.parentElement, i = 0; n && i < 25; n = n.parentElement, i++) out.push(i + ' ' + box(n));
+            return out.join('\n');
+          }
 
           // Shows on each launch (once per app session, not on every page load) until
           // "Don't show again" is ticked.
