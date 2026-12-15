@@ -426,41 +426,8 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     private static let backupTypes: [UTType] = [.json, .text, .data, .item]
     private var autoBackupTask: Task<Void, Never>?
 
-    private var autoBackupError = false
-    private enum PickerPurpose { case importFile, pickFolder, saveCopy }
+    private enum PickerPurpose { case importFile, saveCopy }
     private var pickerPurpose: PickerPurpose = .importFile
-
-
-    /// Auto-backup is on (a backup file was chosen).
-    private var autoBackupIsOn: Bool {
-        UserDefaults.standard.data(forKey: Self.folderKey) != nil || UserDefaults.standard.data(forKey: Self.fileKey) != nil
-    }
-
-    private var backupFileName: String { UserDefaults.standard.string(forKey: Self.fileNameKey) ?? Self.autoBackupFileName }
-
-    /// Where backup writes: the file, and what iOS granted access to (the folder, or for a
-    /// backup set up before 5.4, the file itself).
-    private func backupTarget() -> (file: URL, scope: URL)? {
-        if let data = UserDefaults.standard.data(forKey: Self.folderKey) {
-            var stale = false
-            do {
-                let folder = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-                if stale {
-                    let accessing = folder.startAccessingSecurityScopedResource()
-                    if let fresh = try? folder.bookmarkData() { UserDefaults.standard.set(fresh, forKey: Self.folderKey) }
-                    if accessing { folder.stopAccessingSecurityScopedResource() }
-                }
-                bookmarkFailure = nil
-                return (folder.appendingPathComponent(backupFileName), folder)
-            } catch {
-                let e = error as NSError
-                bookmarkFailure = "\(e.localizedDescription) (\(e.domain) \(e.code))"
-                return nil
-            }
-        }
-        guard let file = backupFile() else { return nil }
-        return (file, file)
-    }
 
     /// Save a copy: the Save screen with the current backup (a copy; nothing stays linked).
     private func saveCopyToFiles() {
@@ -479,119 +446,6 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             picker.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
         }
         presenter.present(picker, animated: true)
-    }
-
-    /// Reconnect / turn on / restore: pick the folder the backup is in (or should go in).
-    private func pickBackupFolder() {
-        guard let presenter = presenter() else { return }
-        pickerPurpose = .pickFolder
-        // The folder (tap Open inside it) or the backup file itself (tap it): either works.
-        // Some phones' pickers don't hand over a folder, so the file is accepted too; it's
-        // opened where it is and written in place, so the app's pass to it stays good.
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder] + Self.backupTypes, asCopy: false)
-        picker.delegate = self
-        picker.allowsMultipleSelection = false
-        if let path = UserDefaults.standard.string(forKey: Self.folderPathKey) {
-            picker.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
-        }
-        presenter.present(picker, animated: true)
-    }
-
-    /// The backup file itself was picked (opened where it is): bring back its songs, keep a
-    /// pass to it and write to it in place from now on. Never written over if it can't be read.
-    private func usePickedFile(_ file: URL) {
-        let accessing = file.startAccessingSecurityScopedResource()
-        defer { if accessing { file.stopAccessingSecurityScopedResource() } }
-        guard let incoming = readBackup(at: file) else {
-            toast("That file isn't a Soulection Radio backup, or it couldn't be read yet (it may still be downloading from iCloud). Try again in a moment.")
-            return
-        }
-        guard let bookmark = try? file.bookmarkData() else {
-            toast("Your iPhone won't let the app keep using that file. Try picking its folder instead (open it, then tap Open).")
-            return
-        }
-        let restored = store.merge(incoming.favorites) + (incoming.history.isEmpty ? 0 : store.mergeHistory(incoming.history))
-        if !incoming.continueListening.isEmpty { store.mergeContinue(incoming.continueListening) }
-        UserDefaults.standard.set(bookmark, forKey: Self.fileKey)
-        UserDefaults.standard.removeObject(forKey: Self.folderKey)
-        UserDefaults.standard.set(file.deletingLastPathComponent().path, forKey: Self.folderPathKey)
-        UserDefaults.standard.set(file.lastPathComponent, forKey: Self.fileNameKey)
-        UserDefaults.standard.set(true, forKey: Self.restoreOfferedKey)
-        let ok = writeAutoBackup()
-        send()
-        let n = restored == 1 ? "1 song" : "\(restored) songs"
-        if ok {
-            toast(restored > 0 ? "Backup is on. \(n) from the backup added." : "Backup is on.")
-        } else {
-            toast("Backup couldn't save to that file. (" + (lastWriteFailure ?? "No reason given") + ")")
-        }
-    }
-
-    /// The folder was picked: keep a pass to it, bring back the songs from a backup already
-    /// in it, then keep that file up to date. An existing backup that can't be read yet (still
-    /// downloading from iCloud) is never written over.
-    private func usePickedFolder(_ folder: URL) {
-        let accessing = folder.startAccessingSecurityScopedResource()
-        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-        guard let bookmark = try? folder.bookmarkData() else {
-            toast("Your iPhone won't let the app use that folder. Try another one (iCloud Drive is best).")
-            return
-        }
-        // Which file: the one used before, else the usual name, else any backup file in there.
-        let fm = FileManager.default
-        let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
-        func present(_ name: String) -> Bool { names.contains(name) || names.contains(".\(name).icloud") }
-        var name = backupFileName
-        if !present(name) {
-            if present(Self.autoBackupFileName) {
-                name = Self.autoBackupFileName
-            } else if let other = names.map({ $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 })
-                .first(where: { $0.hasPrefix("Soulection Radio Backup") && $0.hasSuffix(".json") }) {
-                name = other
-            }
-        }
-        let file = folder.appendingPathComponent(name)
-        var restored = 0
-        if present(name) {
-            guard let incoming = readBackup(at: file, scope: folder) else {
-                toast("Found \(name) but couldn't read it yet (it may still be downloading from iCloud). Try again in a moment.")
-                return
-            }
-            restored = store.merge(incoming.favorites) + (incoming.history.isEmpty ? 0 : store.mergeHistory(incoming.history))
-            if !incoming.continueListening.isEmpty { store.mergeContinue(incoming.continueListening) }
-        }
-        UserDefaults.standard.set(bookmark, forKey: Self.folderKey)
-        UserDefaults.standard.set(folder.path, forKey: Self.folderPathKey)
-        UserDefaults.standard.set(name, forKey: Self.fileNameKey)
-        UserDefaults.standard.set(true, forKey: Self.restoreOfferedKey)
-        UserDefaults.standard.removeObject(forKey: Self.fileKey) // the old pass to the file
-        let ok = writeAutoBackup()
-        send()
-        let place = folder.lastPathComponent
-        let n = restored == 1 ? "1 song" : "\(restored) songs"
-        if ok {
-            toast(restored > 0 ? "Backup on in \(place). \(n) from the backup added." : "Backup on: saving to \(place).")
-        } else {
-            toast("Backup couldn't save in \(place). (" + (lastWriteFailure ?? "No reason given") + ")")
-        }
-    }
-
-    /// Why the bookmark couldn't be read back, in iOS's words.
-    private var bookmarkFailure: String?
-
-    private func backupFile() -> URL? {
-        guard let data = UserDefaults.standard.data(forKey: Self.fileKey) else { return nil }
-        var stale = false
-        do {
-            let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-            if stale, let fresh = try? url.bookmarkData() { UserDefaults.standard.set(fresh, forKey: Self.fileKey) }
-            bookmarkFailure = nil
-            return url
-        } catch {
-            let e = error as NSError
-            bookmarkFailure = "\(e.localizedDescription) (\(e.domain) \(e.code))"
-            return nil
-        }
     }
 
     /// The copy on this iPhone: in the app's own folder, shown in the Files app under
@@ -614,74 +468,7 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self else { return }
             self.writeLocalBackupInBackground()
-            if self.autoBackupIsOn { self.writeAutoBackupInBackground() }
         }
-    }
-
-    /// Why the last auto-backup write failed, in iOS's words (shown to the user).
-    private var lastWriteFailure: String?
-
-    @discardableResult
-    private func writeAutoBackup() -> Bool {
-        writeLocalBackupInBackground()
-        guard let target = backupTarget(), let payload = try? store.backupData() else {
-            autoBackupError = autoBackupIsOn
-            lastWriteFailure = "The app lost track of the backup folder" + (bookmarkFailure.map { ": " + $0 } ?? "")
-            return false
-        }
-        return finishWrite(Self.performWrite(file: target.file, scope: target.scope, payload: payload))
-    }
-
-    /// The automatic backup after each change runs off the main thread: writing to iCloud
-    /// Drive can take a moment, and on the main thread that froze the app (felt as lag,
-    /// e.g. in Mixtape, where every song is a change).
-    private func writeAutoBackupInBackground() {
-        guard let target = backupTarget(), let payload = try? store.backupData() else {
-            writeAutoBackup()
-            return
-        }
-        Task { [weak self] in
-            let failure = await Task.detached(priority: .utility) {
-                FavoritesBridge.performWrite(file: target.file, scope: target.scope, payload: payload)
-            }.value
-            self?.finishWrite(failure)
-        }
-    }
-
-    /// Records how a write went. Returns true when it worked.
-    @discardableResult
-    private func finishWrite(_ failure: String?) -> Bool {
-        lastWriteFailure = failure
-        autoBackupError = failure != nil
-        if failure == nil {
-            UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: Self.lastSavedKey)
-            store.addedSinceBackup = 0
-        }
-        return failure == nil
-    }
-
-    /// Writes the backup into the file itself. Returns why it failed, or nil when it worked.
-    /// (iOS grants access to this one file, not its folder, so an atomic write, a temporary
-    /// file next to it then a swap, isn't allowed.)
-    nonisolated private static func performWrite(file: URL, scope: URL, payload: Data) -> String? {
-        let accessing = scope.startAccessingSecurityScopedResource()
-        defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
-        var coordinationError: NSError?
-        var writeError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: &coordinationError) { url in
-            do { try payload.write(to: url) } catch { writeError = error }
-        }
-        // If the iCloud-aware write fails, try a plain one before giving up.
-        if coordinationError != nil || writeError != nil {
-            do {
-                try payload.write(to: file)
-                return nil
-            } catch {
-                writeError = writeError ?? error
-            }
-        }
-        guard let failure = (writeError as NSError?) ?? coordinationError else { return nil }
-        return "\(failure.localizedDescription) (\(failure.domain) \(failure.code))"
     }
 
     private func autoBackupStatusJSON() -> String {
@@ -701,63 +488,8 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
         return "{}"
     }
 
-    private func legacyAutoBackupStatusJSON() -> String {
-        let file = backupTarget()?.file
-        let on = autoBackupIsOn
-        // Backup stays on through an app update. If iOS won't let the app reach the file any
-        // more (the update came with a new signature), it's "paused": one pick reconnects it.
-        let reconnect = on && (file == nil || autoBackupError)
-        var status: [String: Any] = ["on": on, "error": autoBackupError, "reconnect": reconnect]
-        let folderPath = UserDefaults.standard.string(forKey: Self.folderPathKey)
-        if let file {
-            status["folder"] = file.deletingLastPathComponent().lastPathComponent
-        } else if let folderPath {
-            status["folder"] = URL(fileURLWithPath: folderPath).lastPathComponent
-        }
-        if let name = UserDefaults.standard.string(forKey: Self.fileNameKey) { status["file"] = name }
-        if reconnect, let why = (file == nil ? bookmarkFailure : nil) ?? lastWriteFailure { status["why"] = why }
-        if reconnect { retryReconnect() }
-        let last = UserDefaults.standard.double(forKey: Self.lastSavedKey)
-        if last > 0 { status["lastSaved"] = last }
-        status["restoreOffer"] = store.isEmpty && !UserDefaults.standard.bool(forKey: Self.restoreOfferedKey)
-        guard let data = try? JSONSerialization.data(withJSONObject: status) else { return "{}" }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    /// Right after launch iCloud may not be ready: try reaching the file a few more times
-    /// before asking. If it works, backup simply carries on.
-    private var reconnectRetrying = false
-    private func retryReconnect() {
-        guard !reconnectRetrying else { return }
-        reconnectRetrying = true
-        Task { @MainActor [weak self] in
-            for delay in [1, 3, 8] {
-                try? await Task.sleep(for: .seconds(delay))
-                guard let self else { return }
-                if self.backupTarget() != nil, self.writeAutoBackup() {
-                    self.send()
-                    return
-                }
-            }
-        }
-    }
-
-    private func readBackup(at url: URL, scope: URL? = nil) -> (favorites: [Favorite], history: [Favorite], continueListening: [ContinueEntry])? {
-        let access = scope ?? url
-        let accessing = access.startAccessingSecurityScopedResource()
-        defer { if accessing { access.stopAccessingSecurityScopedResource() } }
-        var coordinationError: NSError?
-        var data: Data?
-        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { readURL in
-            data = try? Data(contentsOf: readURL)
-        }
-        guard let data else { return nil }
-        return FavoritesStore.readBackup(data)
-    }
-
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         switch pickerPurpose {
-        case .pickFolder: break
         case .saveCopy: toast("No copy saved. Your songs are still backed up on this iPhone.")
         case .importFile: break
         }
@@ -1305,9 +1037,6 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first else { return }
         switch pickerPurpose {
-        case .pickFolder:
-            if url.hasDirectoryPath { usePickedFolder(url) } else { usePickedFile(url) }
-            return
         case .saveCopy:
             UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: Self.folderPathKey)
             UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: Self.lastSavedKey)

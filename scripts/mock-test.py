@@ -174,10 +174,10 @@ with sync_playwright() as p:
     check("Repeat all: the show starts over", 0 in s, "seeks %s" % s)
     ctx.close()
 
-    # A message that waits for an answer (backup paused) has a close X.
+    # A message that waits for an answer (the "Save a copy to iCloud?" reminder) has a close X.
     ctx, page, errors = open_page(browser)
-    page.evaluate("window.__soulectionFavorites.receive([], {autoBackup: {on: true, reconnect: true, file: 'Soulection Radio Backup.json'}})")
-    page.wait_for_timeout(3200)
+    page.evaluate("window.__soulectionFavorites.receive([], {autoBackup: {manual: true}, backupDue: true})")
+    page.wait_for_timeout(800)
     has_x = page.evaluate("!!document.querySelector('.sr-note.sr-show .sr-note-x')")
     check("waiting message has a close X", has_x)
     if has_x:

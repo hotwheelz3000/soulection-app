@@ -1030,7 +1030,6 @@ enum FavoritesScript {
                 if (autoBackup.restoreOffer) {
                   if (welcomeOpen) restoreAfterWelcome = true; else offerRestore();
                 }
-                if (autoBackup.reconnect) offerReconnect();
               }
               // Back from "Export first": show the final warning again.
               if (clearAfterExport) { clearAfterExport = false; setTimeout(clearStepTwo, 400); }
@@ -1092,9 +1091,9 @@ enum FavoritesScript {
           // Every few new favorites, suggest exporting a backup (once per page load).
           function maybeRemindBackup() {
             // Also when auto-backup is on but failing: nothing is being saved then.
-            if (reminded || welcomeOpen || (autoBackup.on && !autoBackup.error)) return;
+            if (reminded || welcomeOpen) return;
             reminded = true;
-            var failing = autoBackup.on && autoBackup.error;
+            var failing = false;
             var n = showNote(failing
               ? '<div class="sr-note-title">Auto-backup isn\'t saving</div>' +
                 '<div>Your newest Likes aren\'t in your backup file yet. Set auto-backup up again to keep them safe.</div>' +
@@ -1141,73 +1140,12 @@ enum FavoritesScript {
 
           // After an app update iOS can stop the app writing to the backup file until it's picked
           // again. Backup stays on; one tap opens the picker in that folder.
-          // Backup keeps a pass to its folder, which stays good between launches, so this only
-          // comes up after a new build (iOS sees a newly signed build as a new app): once each
-          // time the app opens until it's reconnected.
-          var reconnectShown = false;
-          function offerReconnect() {
-            if (reconnectShown) return;
-            if (welcomeOpen) { setTimeout(offerReconnect, 2000); return; }
-            reconnectShown = true;
-            setTimeout(function () {
-              if (!autoBackup.reconnect) return; // it came back by itself
-              var n = showNote(
-                '<div class="sr-note-title">iCloud backup paused</div>' +
-                '<div>Your songs are still backed up on this iPhone (Files → On My iPhone → Soulection). To keep the iCloud copy going too:</div>' +
-                '<div>Tap Reconnect and tap <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b>' + (autoBackup.folder ? ' (in ' + esc(autoBackup.folder) + ')' : '') + '. Your songs stay as they are.</div>' +
-                (autoBackup.why ? '<div class="sr-note-why">What iOS said: ' + esc(autoBackup.why) + '</div>' : '') +
-                '<div class="sr-actions"></div>', 0);
-              if (!n) { reconnectShown = false; return; }
-              n.__onReplaced = function () { reconnectShown = false; };
-              var actions = n.querySelector('.sr-actions');
-              var goBtn = el('button', 'sr-btn', IMPORT + '<span>Reconnect</span>');
-              var laterBtn = el('button', 'sr-btn', '<span>Later</span>');
-              goBtn.type = laterBtn.type = 'button';
-              goBtn.addEventListener('click', function () { hideNote(); native({ op: 'backupReconnect' }); });
-              laterBtn.addEventListener('click', function () { hideNote(); });
-              actions.appendChild(goBtn);
-              actions.appendChild(laterBtn);
-            }, 2500);
-          }
-
-          // Backup is paused: pick its folder again.
-          function chooseReconnect() {
-            noteWithButtons(
-              '<div class="sr-note-title">iCloud backup paused</div>' +
-              '<div>Tap <b>Reconnect</b> and tap <b>' + esc(autoBackup.file || 'Soulection Radio Backup.json') + '</b>. To start a new backup somewhere else, open that folder and tap <b>Open</b>.</div>',
-              [['Reconnect', function () { native({ op: 'backupReconnect' }); }, IMPORT],
-               ['Cancel', null]]);
-          }
-
-          // Turn on / Change: save a new backup file, or pick the one you already have.
-          function chooseAutoBackup() {
-            noteWithButtons(
-              '<div class="sr-note-title">Back up your Likes and History</div>' +
-              '<div><b>New backup:</b> tap Choose, open a folder (iCloud Drive is best) and tap <b>Open</b>.</div>' +
-              '<div><b>Have one already?</b> Tap Choose and tap <b>Soulection Radio Backup.json</b>: its songs come back.</div>' +
-              '<div>Either way, the app keeps that backup up to date from then on.</div>',
-              [['Choose', function () { native({ op: 'backupCreate' }); }, CLOUD], ['Cancel', null]]);
-          }
           function renderAutoBackup() {
             if (!sheet || !sheet.autoText) return;
             var html, btn;
-            if (autoBackup.manual) {
-              // 5.4: automatic on this iPhone; a copy to iCloud is saved by hand.
-              html = 'Backup: <b>on</b> (this iPhone)' + (autoBackup.lastSaved ? ' · iCloud copy ' + ago(autoBackup.lastSaved).toLowerCase() : ' · no iCloud copy yet');
-              btn = 'Save a copy';
-            } else if (autoBackup.on && autoBackup.reconnect) {
-              html = 'Auto-backup: <b>on</b> (this iPhone) · iCloud copy paused';
-              btn = 'Reconnect';
-            } else if (autoBackup.on) {
-              var when = autoBackup.lastSaved ? ' · saved ' + ago(autoBackup.lastSaved).toLowerCase() : '';
-              html = autoBackup.error
-                ? 'Auto-backup: <b>can\'t reach ' + esc(autoBackup.folder || 'folder') + '</b>'
-                : 'Auto-backup: <b>on</b> · ' + esc(autoBackup.folder || '') + esc(when);
-              btn = 'Change';
-            } else {
-              html = 'Auto-backup: <b>this iPhone only</b>';
-              btn = 'Turn on';
-            }
+            // Automatic on this iPhone; a copy to iCloud is saved by hand.
+            html = 'Backup: <b>on</b> (this iPhone)' + (autoBackup.lastSaved ? ' · iCloud copy ' + ago(autoBackup.lastSaved).toLowerCase() : ' · no iCloud copy yet');
+            btn = 'Save a copy';
             if (sheet.autoText.innerHTML !== html) sheet.autoText.innerHTML = html;
             var span = sheet.autoBtn.querySelector('span');
             if (span.textContent !== btn) span.textContent = btn;
@@ -1711,8 +1649,7 @@ enum FavoritesScript {
             var autoBtn = el('button', 'sr-btn', CLOUD + '<span></span>');
             autoBtn.type = 'button';
             autoBtn.addEventListener('click', function () {
-              if (autoBackup.manual) native({ op: 'backupCreate' });
-              else if (autoBackup.on && autoBackup.reconnect) chooseReconnect(); else chooseAutoBackup();
+              native({ op: 'backupCreate' });
             });
             auto.appendChild(autoBtn);
             head.appendChild(auto);
@@ -4707,40 +4644,98 @@ enum FavoritesScript {
               if (f.card.style.opacity !== ro) f.card.style.opacity = ro;
             }
           }
+          // Open / close animations are run by the phone's own animation engine (Web
+          // Animations), not by changing styles from script on every frame: the same spring
+          // (quick, no bounce) is worked out up front and turned into keyframes, sampled with
+          // setProgress itself so it looks exactly like dragging. Changing styles every frame
+          // made the phone sometimes show a leftover early frame every other frame (the open
+          // player flickered with the cover floating over the page for seconds).
+          var FP_ELEMS = [
+            ['root', ['clipPath', 'webkitClipPath', 'backgroundColor', 'transform']],
+            ['bg', ['opacity']], ['inner', ['opacity', 'transform']], ['songs', ['opacity']],
+            ['flyImg', ['transform', 'borderRadius']], ['flyRow', ['transform', 'opacity']], ['flyCard', ['opacity']]
+          ];
+          function fpElem(name) {
+            if (name === 'flyImg') return fly && fly.img;
+            if (name === 'flyRow') return fly && fly.row;
+            if (name === 'flyCard') return fly && fly.card;
+            return fp && fp[name];
+          }
+          function stopFpAnim() {
+            if (!fpAnim) return;
+            var a = fpAnim;
+            fpAnim = null;
+            clearTimeout(a.timer);
+            // Where it had got to, so a finger that catches it carries on from there.
+            var i = Math.max(0, Math.min(a.ps.length - 1, Math.round((performance.now() - a.start) / a.frame)));
+            fpV = a.vs[i] || 0;
+            a.anims.forEach(function (x) { try { x.cancel(); } catch (e) {} });
+            setProgress(a.ps[i]);
+          }
           function animateTo(target, velocity, done) {
-            cancelAnimationFrame(fpAnim);
-            if (reduceMotion) {
+            stopFpAnim();
+            if (reduceMotion || typeof Element.prototype.animate !== 'function') {
               // iOS "Reduce Motion": no growing card; just open or close.
-              fpAnim = null;
               setProgress(target);
               if (done) done();
               return;
             }
-            fpV = velocity || 0;
-            var last = performance.now();
-            var k = 700, c = 2 * Math.sqrt(k); // quick (between a third and half a second), and settles straight into place (no bounce)
-            function step(now) {
-              var dt = Math.min(0.032, (now - last) / 1000);
-              last = now;
-              fpV += (-k * (fpP - target) - c * fpV) * dt;
-              var p = fpP + fpV * dt;
-              if (Math.abs(p - target) < 0.002 && Math.abs(fpV) < 0.03) {
-                setProgress(target);
-                fpAnim = null;
-                if (done) done();
-                return;
-              }
-              setProgress(Math.max(0, Math.min(1, p)));
-              fpAnim = requestAnimationFrame(step);
+            // The spring, worked out ahead (60 steps a second).
+            var k = 700, c = 2 * Math.sqrt(k), dt = 1 / 60;
+            var p = fpP, v = velocity || 0, ps = [p], vs = [v];
+            for (var n = 0; n < 90; n++) {
+              v += (-k * (p - target) - c * v) * dt;
+              p += v * dt;
+              p = Math.max(0, Math.min(1, p));
+              ps.push(p); vs.push(v);
+              if (Math.abs(p - target) < 0.002 && Math.abs(v) < 0.03) break;
             }
-            fpAnim = requestAnimationFrame(step);
+            ps[ps.length - 1] = target;
+            // Keyframes: the styles setProgress gives at each step (fully open is sampled a hair
+            // short of 1, where every style is still one that can be animated).
+            var near = target >= 1 ? 0.9999 : target;
+            var frames = {};
+            var stepEvery = Math.max(1, Math.round(ps.length / 30));
+            var samples = [];
+            for (var i = 0; i < ps.length; i += stepEvery) samples.push(i);
+            if (samples[samples.length - 1] !== ps.length - 1) samples.push(ps.length - 1);
+            samples.forEach(function (i) {
+              setProgress(i === ps.length - 1 ? near : Math.min(ps[i], 0.9999));
+              FP_ELEMS.forEach(function (d) {
+                var el = fpElem(d[0]);
+                if (!el) return;
+                var f = { offset: i / (ps.length - 1) };
+                d[1].forEach(function (prop) { var val = el.style[prop]; if (val) f[prop] = val; });
+                (frames[d[0]] = frames[d[0]] || { el: el, list: [] }).list.push(f);
+              });
+            });
+            setProgress(Math.min(ps[0], 0.9999));
+            var frameMs = 1000 / 60, total = (ps.length - 1) * frameMs;
+            var anims = [];
+            Object.keys(frames).forEach(function (name) {
+              var d = frames[name];
+              if (d.list.length < 2 || !d.el.isConnected) return;
+              try { anims.push(d.el.animate(d.list, { duration: total, easing: 'linear', fill: 'forwards' })); } catch (e) {}
+            });
+            var a = fpAnim = { anims: anims, ps: ps, vs: vs, start: performance.now(), frame: frameMs, timer: 0 };
+            fpP = target;
+            function finish() {
+              if (fpAnim !== a) return;
+              fpAnim = null;
+              fpV = 0;
+              // The final styles, then the animations go (no jump: they end on the same look).
+              setProgress(target);
+              anims.forEach(function (x) { try { x.cancel(); } catch (e) {} });
+              if (done) done();
+            }
+            a.timer = setTimeout(finish, total + 30);
           }
           // Shows the player (at the current progress) so a drag or animation can move it.
           function beginPlayerDrag() {
             if (!playerCard()) return false;
             buildPlayer();
             if (!fp) return false;
-            cancelAnimationFrame(fpAnim);
+            stopFpAnim();
             if (fpClosing && isPlayerOpen()) setClosing(false); // caught while closing
             if (!isPlayerOpen()) {
               closeSheet();
@@ -4793,8 +4788,7 @@ enum FavoritesScript {
           // Closes the player instantly (no animation; the music isn't touched).
           function closePlayerNow() {
             if (!fp || !(isPlayerOpen() || !fp.root.hidden)) return;
-            cancelAnimationFrame(fpAnim);
-            fpAnim = null;
+            stopFpAnim();
             setProgress(0);
             finishClose();
           }
