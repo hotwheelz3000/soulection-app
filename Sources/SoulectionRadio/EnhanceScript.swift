@@ -1,13 +1,10 @@
 import Foundation
 
-/// Glass, show colors and tracklist collection for the page (5.3).
+/// Show colors and tracklist collection for the page (5.3).
 ///
-/// - Glass: the app's top bar, the Likes sheet and notes get a Liquid
-///   Glass look (a tinted, blurred, see-through material with a light edge). It's drawn by
-///   the page, so it's CSS glass in Apple's style; it turns solid when "Reduce
-///   Transparency" is on (the app tells the page, `setGlass`).
+/// - No glass (removed in 5.5): every bar and panel is solid, in the show's color.
 /// - Show colors: `--sr-art` (a dark color from the playing show's cover) is the whole app's
-///   background: the page, its cards and tracklist, the glass, the full player and its Songs
+///   background: the page, its cards and tracklist, the bars, the full player and its Songs
 ///   list, so the player shrinks into a page of the same color. `--sr-accent` colors the
 ///   progress bars; `--sr-link` is the site's blue (tracklist times), lightened for this
 ///   background so it reads at 4.5:1. All change smoothly between shows (instantly with
@@ -27,7 +24,6 @@ enum EnhanceScript {
             try { window.webkit.messageHandlers.soulectionEnhance.postMessage(msg); } catch (e) {}
           }
 
-          var GLASS = 'color-mix(in srgb, var(--sr-art) 72%, transparent)';
           var CSS = [
             '@property --sr-art{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.bg)}',
             '@property --sr-accent{syntax:"<color>";inherits:true;initial-value:\#(Theme.CSS.progress)}',
@@ -46,28 +42,13 @@ enum EnhanceScript {
             '[data-sr-line]{border-color:var(--sr-line) !important}',
             '@media (prefers-reduced-motion: reduce){:root{transition:none}}',
 
-            // Surfaces: the show's color, solid (Reduce Transparency) or as glass. The site's
-            // mini player needs it set; the app's own surfaces already have it.
+            // Surfaces: the show's color, solid (no glass since 5.5: see-through blurred bars made
+            // the covers behind flash as the big player closed). The site's mini player needs it
+            // set; the app's own surfaces already have it.
             '.sr-glass-mini{background:var(--sr-art) !important}',
-            'html.sr-glass .sr-appbar:not(.sr-appbar-hold),html.sr-glass .sr-sheet,html.sr-glass .sr-note{' +
-              'background:' + GLASS + ' !important;' +
-              '-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);' +
-              'border-color:rgba(255,255,255,.12) !important}',
-            // The light edge: a bright line along the top, like light catching the rim of glass.
-            'html.sr-glass .sr-note{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35) !important}',
-            // The mini players aren't glass (5.5): solid in the show's color. Their blur of the
-            // covers behind flashed while the big player closed onto them.
             // The mini players sit on the bottom of the screen: no line there, so they run
             // flush into the screen's edge.
             '.sr-ready,.sr-glass-mini{border-bottom-color:transparent !important}',
-            'html.sr-glass .sr-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -10px 30px rgba(0,0,0,.35) !important;border-radius:\#(Theme.CSS.glassRadius) \#(Theme.CSS.glassRadius) 0 0 !important}',
-            'html.sr-glass .sr-appbar:not(.sr-appbar-hold){box-shadow:inset 0 -1px 0 rgba(255,255,255,.08) !important;border-bottom-color:transparent !important}',
-            'html.sr-glass .sr-note{border-radius:\#(Theme.CSS.glassRadius) !important}',
-            // Buttons and the search box on glass: a lighter glass of their own.
-            'html.sr-glass .sr-sheet .sr-btn,html.sr-glass .sr-note .sr-btn,html.sr-glass .sr-sheet .sr-search{background:rgba(255,255,255,.08) !important;border-color:rgba(255,255,255,.12) !important}',
-
-            // Full player: Up Next as glass.
-            'html.sr-glass .sr-np-songs{background:' + GLASS + ' !important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}',
 
             // Progress: the show's accent.
             '.sr-np-fill,.sr-np-knob,.sr-ready-knob,.sr-mo-fill,.sr-mo-knob{background:var(--sr-accent) !important}'
@@ -192,13 +173,11 @@ enum EnhanceScript {
             post({ op: 'show', path: show.path, title: show.title || '', cover: show.cover || '', tracks: show.tracks });
           }
 
-          var glassOn = true; // until the app says otherwise (Reduce Transparency)
           var art = null;     // [art, accent] from the app
           // Applied again on each tick, in case the page swapped its root element.
           function applyRoot() {
             var root = document.documentElement;
             if (!root) return;
-            if (root.classList.contains('sr-glass') !== glassOn) root.classList.toggle('sr-glass', glassOn);
             if (art && root.style.getPropertyValue('--sr-art') !== 'rgb(' + art[0] + ')') {
               root.style.setProperty('--sr-art', 'rgb(' + art[0] + ')');
               root.style.setProperty('--sr-accent', 'rgb(' + art[1] + ')');
@@ -243,10 +222,6 @@ enum EnhanceScript {
               var ok = /^\d{1,3},\d{1,3},\d{1,3}$/;
               if (!ok.test(bg) || !ok.test(accent) || !ok.test(link)) return;
               art = [bg, accent, link];
-              applyRoot();
-            },
-            setGlass: function (on) {
-              glassOn = !!on;
               applyRoot();
             }
           };

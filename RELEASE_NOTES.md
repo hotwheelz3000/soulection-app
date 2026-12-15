@@ -2,7 +2,7 @@
 
 - **Smoother big player.** Opening and closing the big player is now run by the phone's own animation engine (same look and speed), which stops the flicker some openings had: the cover floating over the page every other frame for a few seconds.
 - **Closing fixed.** Closing no longer freezes for a moment and then skips ahead, and the covers behind the player no longer flash in while it shrinks.
-- **Solid mini player.** The mini player is no longer glass: it's solid, in the show's color, so the covers behind it don't flash through when the big player closes onto it.
+- **No more Liquid Glass.** The top bar, mini player, panels, messages, Up Next and Songs search are solid now, in the show's color, so the covers behind no longer flash through them when the big player closes.
 - **Tidier inside.** The leftover code from the old iCloud connection is gone (backup works as in 5.4: automatic on this iPhone, Save a copy for iCloud).
 
 ## Soulection Radio 5.4 (stable)

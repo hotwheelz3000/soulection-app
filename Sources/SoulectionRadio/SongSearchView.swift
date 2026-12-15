@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Songs search: finds a song or artist across the tracklists of every show you've opened or
-/// played, and plays that show from that song. A native sheet, so on iOS 26 it's real Liquid
-/// Glass; its rows use the app's Theme.
+/// played, and plays that show from that song. A native sheet in the app's solid dark color
+/// (no glass since 5.5); its rows use the app's Theme.
 struct SongSearchView: View {
     let enhance: Enhance
     @State private var query = ""
@@ -61,7 +61,7 @@ struct SongSearchView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: .capsule)
+                    .background(Color.white.opacity(0.1), in: .capsule)
                     .padding(.bottom, 16)
                     .padding(.horizontal, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -84,15 +84,10 @@ struct SongSearchView: View {
         }
     }
 
-    /// Glass on iOS 26 (the sheet's own material shows through), the app's dark color before.
-    private var searchBackground: AnyShapeStyle {
-        if #available(iOS 26, *) {
-            return AnyShapeStyle(Theme.background.opacity(0.55))
-        }
-        return AnyShapeStyle(Theme.background)
-    }
+    /// The app's solid dark color (no glass).
+    private var searchBackground: AnyShapeStyle { AnyShapeStyle(Theme.background) }
 
-    /// The app's own search box (iOS doesn't always show its built-in one in a sheet): a glass
+    /// The app's own search box (iOS doesn't always show its built-in one in a sheet): a solid
     /// pill at the top, ready to type in when the sheet opens.
     private var searchBox: some View {
         HStack(spacing: 8) {
@@ -120,7 +115,7 @@ struct SongSearchView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(.ultraThinMaterial, in: .capsule)
+        .background(Color.white.opacity(0.1), in: .capsule)
         .overlay(Capsule().stroke(.white.opacity(0.14)))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

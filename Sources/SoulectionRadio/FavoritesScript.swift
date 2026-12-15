@@ -2473,7 +2473,7 @@ enum FavoritesScript {
               [NOTE, 'Up Next', 'In the big player, tap Up Next to see the songs coming up. Tap one to jump to it.'],
               [NEXT, 'Play next', 'Swipe a song right (in Up Next, a show’s songs or Songs search), or tap ••• on a song in Likes or History and tap Play next. It plays when the current song ends; the newest one goes first. They wait in Up Next under Playing next: swipe one left to take it out. Afterwards the show (or Likes, History or Mixtape) picks up where it was.'],
               [REPEAT, 'Repeat', 'The button right of Next: tap for Repeat all (a show starts over at its end, Likes and History after the last song), again for Repeat one (the song loops), again for off.'],
-              [PLAYBIG, 'Show colors', 'The app takes its colors from the playing show’s cover and changes smoothly with each show; text always stays easy to read. Turn on Reduce Transparency in Settings for solid panels instead of glass.'],
+              [PLAYBIG, 'Show colors', 'The app takes its colors from the playing show’s cover and changes smoothly with each show; text always stays easy to read.'],
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],

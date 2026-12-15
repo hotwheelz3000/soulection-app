@@ -7,12 +7,11 @@ import AppCore
 #endif
 
 /// The 5.3 additions that run natively:
-/// - Show colors: the player and glass bars take their colors from the playing show's cover
+/// - Show colors: the player and bars take their colors from the playing show's cover
 ///   (main colors found by the Rust core), darkened and checked so all text stays readable.
 /// - Song search: every tracklist of a show you open or play is kept in the app; the Songs
 ///   search finds a song or artist across all of them (the Rust core's search index) and
 ///   plays that show from that song.
-/// - Glass: tells the page whether "Reduce Transparency" is on, so the glass turns solid.
 /// - Smart Mixtape: picks songs related to your Likes (the Rust core's SmartMix) from the same
 ///   tracklists; the page asks with "smartPick" and gets the answer back.
 @MainActor
@@ -31,17 +30,11 @@ final class Enhance {
     init() {
         bridge = EnhanceBridge()
         bridge.enhance = self
-        NotificationCenter.default.addObserver(
-            forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sendGlass() }
-        }
     }
 
     // MARK: Page messages
 
     func pageReady() {
-        sendGlass()
         if let colors { send(colors) }
     }
 
@@ -81,11 +74,6 @@ final class Enhance {
         let color = c.background.uiColor
         webView?.backgroundColor = color
         webView?.scrollView.backgroundColor = color
-    }
-
-    private func sendGlass() {
-        let on = !UIAccessibility.isReduceTransparencyEnabled
-        webView?.evaluateJavaScript("window.__srEnhance && window.__srEnhance.setGlass(\(on));", completionHandler: nil)
     }
 
     // MARK: Song search
