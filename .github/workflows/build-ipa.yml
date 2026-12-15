@@ -222,8 +222,10 @@ jobs:
           if [ -n "$version" ] && [ "$build" -gt 1 ]; then label="$label (build $build)"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          # The build number is also CFBundleVersion, so sideload sources see each build as an update.
-          if [ -n "$plist" ] && [ "$build" -gt 0 ]; then plutil -replace CFBundleVersion -string "$build" "$plist"; fi
+          # The app's inside build number (CFBundleVersion) is GitHub's run count, which only
+          # ever goes up, also across versions: phones, signing services and sideload sources
+          # see every build as newer than the last (the per-version count above restarts at 1).
+          if [ -n "$plist" ]; then plutil -replace CFBundleVersion -string "${{ github.run_number }}" "$plist"; fi
           cat > "Sources/$APP_NAME/BuildInfo.swift" <<EOF
           /// Written by the Build IPA workflow.
           enum BuildInfo {
