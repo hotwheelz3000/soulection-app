@@ -1234,11 +1234,106 @@ enum FavoritesScript {
             if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l);
           }
 
+          // Show page scrolling (5.5). The site's tracklist sits in its own scrolling box inside the
+          // scrolling page, so a drag on it moved one or the other. It keeps its look, but:
+          // - the box is as tall as the screen between the top bar and the mini player;
+          // - dragging up on it first slides the page up until the box fills that space, then
+          //   scrolls the songs; dragging down scrolls the songs back to the top, then the page.
+          // The app moves both itself (with a fling after you let go), so it's one scroll.
+          // Sideways drags are left to the Play next swipe.
+          function scrollHandoff(row) {
+            var list = null;
+            for (var n = row.parentElement; n && n !== document.body; n = n.parentElement) {
+              if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) { list = n; break; }
+            }
+            if (!list) return;
+            function topY() {
+              var bar = document.querySelector('.sr-appbar');
+              var r = bar && bar.getBoundingClientRect();
+              return r && r.height ? Math.max(0, r.bottom) : 0;
+            }
+            function bottomY() {
+              var card = playerCard();
+              var r = card && card.getBoundingClientRect();
+              return r && r.height && r.top > 0 ? r.top : window.innerHeight;
+            }
+            var h = Math.round(bottomY() - topY());
+            if (h > 200 && list.__srH !== h) {
+              list.__srH = h;
+              list.style.setProperty('height', h + 'px', 'important');
+              list.style.setProperty('max-height', h + 'px', 'important');
+            }
+            if (list.__srHandoff) return;
+            list.__srHandoff = true;
+            var page = null;
+            for (var m = list.parentElement; m && m !== document.body; m = m.parentElement) {
+              if (/(auto|scroll)/.test(getComputedStyle(m).overflowY) && m.scrollHeight > m.clientHeight + 1) { page = m; break; }
+            }
+            function pageTop() { return page ? page.scrollTop : window.scrollY; }
+            function setPageTop(v) { if (page) page.scrollTop = v; else window.scrollTo(0, v); }
+            // Moves the content by d px (more than 0 = toward the end); returns how far it went.
+            function move(d) {
+              var used = 0, b;
+              if (d > 0) {
+                var gap = Math.max(0, list.getBoundingClientRect().top - topY());
+                var p = Math.min(d, gap);
+                if (p > 0) { b = pageTop(); setPageTop(b + p); used = pageTop() - b; }
+                if (d - used > 0) { b = list.scrollTop; list.scrollTop = b + d - used; used += list.scrollTop - b; }
+              } else if (d < 0) {
+                b = list.scrollTop; list.scrollTop = b + d; used = list.scrollTop - b;
+                if (d - used < 0) { b = pageTop(); setPageTop(b + d - used); used += pageTop() - b; }
+              }
+              return used;
+            }
+            var x0 = 0, y0 = 0, lastY = 0, axis = null, samples = [], flingId = 0;
+            function stopFling() { flingId++; }
+            function fling(v) {
+              var id = ++flingId, last = performance.now();
+              (function step(now) {
+                if (id !== flingId) return;
+                var dt = Math.min(34, now - last); last = now;
+                var d = v * dt, used = move(d);
+                v *= Math.pow(0.998, dt);
+                if (Math.abs(v) < 0.02 || (Math.abs(d) >= 0.5 && Math.abs(used) < 0.5)) return;
+                requestAnimationFrame(step);
+              })(last);
+            }
+            list.addEventListener('touchstart', function (e) {
+              stopFling();
+              axis = e.touches.length === 1 ? null : 'no';
+              if (axis) return;
+              x0 = e.touches[0].clientX; y0 = lastY = e.touches[0].clientY;
+              samples = [{ t: e.timeStamp, y: y0 }];
+            }, { passive: true });
+            list.addEventListener('touchmove', function (e) {
+              if (axis === 'no' || axis === 'x') return;
+              // The phone's own scrolling never starts here: the app does it.
+              if (e.cancelable) e.preventDefault();
+              var x = e.touches[0].clientX, y = e.touches[0].clientY;
+              if (!axis) {
+                if (Math.abs(x - x0) < 6 && Math.abs(y - y0) < 6) return;
+                axis = Math.abs(x - x0) > Math.abs(y - y0) ? 'x' : 'y';
+                if (axis === 'x') return;
+              }
+              move(lastY - y);
+              lastY = y;
+              samples.push({ t: e.timeStamp, y: y });
+              if (samples.length > 5) samples.shift();
+            }, { passive: false });
+            list.addEventListener('touchend', function (e) {
+              if (axis !== 'y') return;
+              var a = samples[0], b = samples[samples.length - 1], dt = b.t - a.t;
+              if (dt > 0 && e.timeStamp - b.t < 80) fling(-(b.y - a.y) / dt);
+            });
+            list.addEventListener('touchcancel', function () { axis = 'no'; });
+          }
+
           function renderRowHearts() {
             var path = episodePath();
             if (!path) return;
             var rows = pageRows();
             if (!rows.length) return;
+            scrollHandoff(rows[0].row);
             var info = null;
             rows.forEach(function (r, i) {
               if (!r.row.hasAttribute('data-sr-row')) r.row.setAttribute('data-sr-row', '');
