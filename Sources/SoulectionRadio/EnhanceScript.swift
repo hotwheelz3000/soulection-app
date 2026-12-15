@@ -2,7 +2,7 @@ import Foundation
 
 /// Glass, show colors and tracklist collection for the page (5.3).
 ///
-/// - Glass: the app's top bar, the mini players, the Likes sheet and notes get a Liquid
+/// - Glass: the app's top bar, the Likes sheet and notes get a Liquid
 ///   Glass look (a tinted, blurred, see-through material with a light edge). It's drawn by
 ///   the page, so it's CSS glass in Apple's style; it turns solid when "Reduce
 ///   Transparency" is on (the app tells the page, `setGlass`).
@@ -49,14 +49,14 @@ enum EnhanceScript {
             // Surfaces: the show's color, solid (Reduce Transparency) or as glass. The site's
             // mini player needs it set; the app's own surfaces already have it.
             '.sr-glass-mini{background:var(--sr-art) !important}',
-            'html.sr-glass .sr-appbar:not(.sr-appbar-hold),html.sr-glass .sr-ready,html.sr-glass .sr-sheet,html.sr-glass .sr-note,html.sr-glass .sr-glass-mini{' +
+            'html.sr-glass .sr-appbar:not(.sr-appbar-hold),html.sr-glass .sr-sheet,html.sr-glass .sr-note{' +
               'background:' + GLASS + ' !important;' +
               '-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);' +
               'border-color:rgba(255,255,255,.12) !important}',
             // The light edge: a bright line along the top, like light catching the rim of glass.
             'html.sr-glass .sr-note{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35) !important}',
-            // The mini players: the light top edge only, no shadow around them.
-            'html.sr-glass .sr-ready,html.sr-glass .sr-glass-mini{box-shadow:inset 0 1px 0 rgba(255,255,255,.18) !important}',
+            // The mini players aren't glass (5.5): solid in the show's color. Their blur of the
+            // covers behind flashed while the big player closed onto them.
             // The mini players sit on the bottom of the screen: no line there, so they run
             // flush into the screen's edge.
             '.sr-ready,.sr-glass-mini{border-bottom-color:transparent !important}',
