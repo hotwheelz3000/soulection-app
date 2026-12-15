@@ -578,9 +578,6 @@ enum FavoritesScript {
             // A show page's tracklist doesn't scroll in its own box: it's shown in full and the
             // page scrolls (one scroll, not two).
             '[data-sr-unscroll]{overflow:visible!important;max-height:none!important;height:auto!important}',
-            // A box around it that was a fixed height grows with it, so the page can scroll to
-            // the last song instead of bouncing back.
-            '[data-sr-grow]{height:auto!important;max-height:none!important;overflow:visible!important}',
             // The big player doesn't use sr-lock: switching the page's scrolling off and on makes
             // the phone redraw the whole page, and the covers behind then flashed in while it
             // closed. Only the top bar is hidden (it sits above the player); touches are kept
@@ -1240,26 +1237,18 @@ enum FavoritesScript {
             if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l);
           }
 
-          // The site puts the tracklist in a box that scrolls on its own, inside a page of a fixed
-          // height. The boxes between the rows and the page are opened out: one that scrolls
-          // stops scrolling, and one that's now too small for what's in it grows. Then the whole
-          // list shows and only the page scrolls, all the way to the last song.
+          // The site puts the tracklist in a box that scrolls on its own, inside the scrolling
+          // page. Every box between the rows and the page that scrolls is opened out, so the
+          // whole list shows and only the page scrolls. Boxes that also hold the show's header
+          // are left alone (that's the page itself).
           function unscrollTracklist(row) {
             var first = row.parentElement;
             if (!first || first.__srUnscroll) return;
             first.__srUnscroll = true;
-            var chain = [];
-            for (var n = first; n && n !== document.documentElement; n = n.parentElement) {
-              var cs = getComputedStyle(n);
-              if (cs.position === 'fixed') break;
-              chain.push(n);
-              if (/(auto|scroll)/.test(cs.overflowY)) n.setAttribute('data-sr-unscroll', '');
+            for (var n = first; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+              if (n.querySelector('#episode-card-header, h1')) break;
+              if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) n.setAttribute('data-sr-unscroll', '');
             }
-            // Inside out: a box grows only if what's in it no longer fits.
-            chain.forEach(function (n) {
-              if (n.hasAttribute('data-sr-unscroll')) return;
-              if (n.scrollHeight > n.clientHeight + 1) n.setAttribute('data-sr-grow', '');
-            });
           }
 
           function renderRowHearts() {
