@@ -328,6 +328,19 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             self, selector: #selector(cameBack),
             name: UIApplication.didBecomeActiveNotification, object: nil
         )
+        // The Now Playing widget's play/pause button.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(widgetPlayPause),
+            name: WidgetShare.playPause, object: nil
+        )
+    }
+
+    @objc private func widgetPlayPause() {
+        try? AVAudioSession.sharedInstance().setActive(true)
+        webView?.evaluateJavaScript(
+            "window.__soulectionFavorites && window.__soulectionFavorites.togglePlay && window.__soulectionFavorites.togglePlay();",
+            completionHandler: nil
+        )
     }
 
     /// When the music was playing as a call began (cleared once it's carried on).
@@ -573,6 +586,9 @@ final class FavoritesBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerD
             if let view = message.webView {
                 view.evaluateJavaScript("window.__soulectionFavorites && window.__soulectionFavorites.canGoBack && window.__soulectionFavorites.canGoBack(\(view.canGoBack), \(view.canGoForward));")
             }
+            return
+        case "widget":
+            WidgetShare.update(body)
             return
         case "playState":
             let playing = body["playing"] as? Bool ?? false

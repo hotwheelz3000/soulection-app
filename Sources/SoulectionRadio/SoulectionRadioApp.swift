@@ -9,6 +9,13 @@ struct SoulectionRadioApp: App {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(.dark)
+                // From the Now Playing widget: soulectionradio://playpause (its button) or
+                // soulectionradio://open (anywhere else, just opens the app).
+                .onOpenURL { url in
+                    if url.scheme == "soulectionradio", url.host == "playpause" {
+                        NotificationCenter.default.post(name: WidgetShare.playPause, object: nil)
+                    }
+                }
         }
     }
 }

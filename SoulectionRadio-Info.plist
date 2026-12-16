@@ -27,6 +27,18 @@
     <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
+    <!-- soulectionradio://playpause (the widget's button) and soulectionradio://open. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.hotwheelz3000.SoulectionRadio</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>soulectionradio</string>
+            </array>
+        </dict>
+    </array>
     <key>UIRequiresFullScreen</key>
     <false/>
 </dict>

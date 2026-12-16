@@ -7,3 +7,10 @@ infoPath: SoulectionRadio-Info.plist
 # 1024x1024 opaque PNG. Fetched from radio.soulection.com by
 # scripts/fetch-app-icon.py (the Build IPA workflow runs it if missing).
 iconPath: Resources/AppIcon.png
+# Lets the app and the Now Playing widget share what's playing (an App Group).
+entitlementsPath: SoulectionRadio.entitlements
+# The Now Playing widget (Home Screen, medium size).
+extensions:
+  - product: SoulectionWidget
+    infoPath: SoulectionWidget-Info.plist
+    entitlementsPath: SoulectionWidget.entitlements

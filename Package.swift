@@ -35,11 +35,15 @@ let package = Package(
         .iOS(.v17),
     ],
     products: [
-        // An xtool project should contain exactly one library product,
-        // representing the main app.
+        // The main app (named by `product:` in xtool.yml).
         .library(
             name: "SoulectionRadio",
             targets: ["SoulectionRadio"]
+        ),
+        // The Now Playing widget (an app extension, listed under `extensions:` in xtool.yml).
+        .library(
+            name: "SoulectionWidget",
+            targets: ["SoulectionWidget"]
         ),
     ],
     targets: rustTargets + [
@@ -47,5 +51,6 @@ let package = Package(
             name: "SoulectionRadio",
             dependencies: hasRust ? ["AppCore"] : []
         ),
+        .target(name: "SoulectionWidget"),
     ]
 )

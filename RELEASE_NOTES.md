@@ -5,6 +5,7 @@
 - **No more Liquid Glass.** The top bar, mini player, panels, messages, Up Next and Songs search are solid now, in the show's color, so the covers behind no longer flash through them when the big player closes.
 - **No outline on the mini player.** The thin line around the mini player is gone.
 - **Show page scrolling fixed.** A swipe on the songs now always moves the page smoothly (the tracklist box no longer wiggles on its own), and the last song (and the bottom of every page) scrolls up above the mini player without the page snapping back. The tracklist looks the same.
+- **Now Playing widget (test).** A medium Home Screen widget with the show cover, song, artist and a play/pause button. Long-press the Home Screen, tap +, search Soulection.
 - **Tidier inside.** The leftover code from the old iCloud connection is gone (backup works as in 5.4: automatic on this iPhone, Save a copy for iCloud).
 
 ## Soulection Radio 5.4 (stable)

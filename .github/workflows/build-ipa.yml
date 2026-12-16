@@ -226,6 +226,12 @@ jobs:
           # ever goes up, also across versions: phones, signing services and sideload sources
           # see every build as newer than the last (the per-version count above restarts at 1).
           if [ -n "$plist" ]; then plutil -replace CFBundleVersion -string "${{ github.run_number }}" "$plist"; fi
+          # App extensions (the widget) carry the same numbers as the app.
+          for ext in $(awk -F': *' '$1 ~ /infoPath/ && $0 ~ /^ +/ { print $2 }' xtool.yml | tr -d "\"' \r"); do
+            [ -f "$ext" ] || continue
+            plutil -replace CFBundleVersion -string "${{ github.run_number }}" "$ext"
+            [ -n "$version" ] && plutil -replace CFBundleShortVersionString -string "$version" "$ext"
+          done
           cat > "Sources/$APP_NAME/BuildInfo.swift" <<EOF
           /// Written by the Build IPA workflow.
           enum BuildInfo {

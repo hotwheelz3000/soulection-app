@@ -997,6 +997,8 @@ enum FavoritesScript {
               });
               return true;
             },
+            // The app: the Now Playing widget's play/pause button.
+            togglePlay: function () { togglePlay(); renderLiveCard(); return true; },
             // The app: carry on after a call (it remembered the music was playing).
             resumeAfterCall: function () {
               wasPlayingBeforeCall = true;
@@ -2509,6 +2511,7 @@ enum FavoritesScript {
               [PLAYBIG, 'Show colors', 'The app takes its colors from the playing show’s cover and changes smoothly with each show; text always stays easy to read.'],
               [HEART, 'Like any song', 'Tap the heart next to a song in a show, or in the player.'],
               [MORE, 'More', 'Share a song, or find it on Spotify or Apple Music.'],
+              [PLAYBIG, 'Now Playing widget', 'Add it to your Home Screen (press and hold the Home Screen, tap +, search Soulection): the song playing now, with play and pause.'],
               [NEXT, 'Skip songs', 'The next and back buttons on your lock screen move between songs in the show.'],
               [CLOUD, 'Back up to iCloud', 'Your Likes and History are always backed up on this iPhone (Files → On My iPhone → Soulection). The iCloud Drive copy keeps them safe even if you delete the app. In Likes, tap Save a copy now and then, pick a folder in iCloud Drive and tap Save (Replace if it asks). After you put the app back, tap your backup file when it asks.']
             ];
@@ -6035,7 +6038,30 @@ enum FavoritesScript {
           // The app is told when the music starts or stops, so it knows (without asking the page,
           // which can be asleep) whether to carry on after a phone call.
           var toldPlaying = null;
+          // The Now Playing widget (5.5): what the mini player shows (song, artist, show,
+          // cover) and whether it plays, sent to the app when any of it changes.
+          var widgetKey = '';
+          function tellWidget() {
+            var st = npState();
+            if (!st) return;
+            var cur = playlist && playlist.current;
+            var shown = activeOurs() && directShown ? directShown : null;
+            var t = currentTrack();
+            var w = {
+              op: 'widget',
+              show: (cur && cur.show) || (shown && shown.show) || st.show || (st.number ? 'Show #' + st.number : ''),
+              song: cur ? cur.song : (t ? t.song : (st.title || '')),
+              artist: cur ? cur.artist : (t ? t.artist : (st.artist || '')),
+              cover: (cur && cur.cover) || (shown && shown.cover) || st.cover || '',
+              playing: st.paused === false
+            };
+            var key = [w.show, w.song, w.artist, w.cover, w.playing].join('\u0001');
+            if (key === widgetKey) return;
+            widgetKey = key;
+            native(w);
+          }
           window.addEventListener('soulection-nowplaying', function (e) {
+            try { tellWidget(); } catch (err) {}
             if (e.detail && e.detail.paused === false) { lastPlayingAt = Date.now(); if (starting) endStarting(); }
             var nowPlaying = !!(e.detail && e.detail.paused === false);
             if (e.detail && e.detail.paused != null && nowPlaying !== toldPlaying) {
