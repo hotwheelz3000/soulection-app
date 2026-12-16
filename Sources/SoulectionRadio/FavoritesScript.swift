@@ -1304,13 +1304,17 @@ enum FavoritesScript {
               if (!r.songCell.classList.contains('sr-song-cell')) r.songCell.classList.add('sr-song-cell');
               // A tap on a song while the music is paused (as it is when the app starts) only
               // moved the player to it: the site doesn't start playing. So after the site has
-              // jumped there, play is pressed if it's still paused. Not for the heart or the
-              // hidden Play next button.
+              // jumped there, play is pressed if it's still paused. Only if it was paused when
+              // tapped: while music plays, the jump can pause it for a moment as it loads, and an
+              // extra play then broke the jump. Not for the heart or the Play next button.
               if (!r.row.__srTapPlay) {
                 r.row.__srTapPlay = true;
+                var pausedAtTap = false;
+                // Read before the site handles the tap (capture), acted on after (bubble).
+                r.row.addEventListener('click', function () { pausedAtTap = isPaused(); }, true);
                 r.row.addEventListener('click', function (e) {
                   var t = e.target;
-                  if (t && t.closest && t.closest('.sr-heart, .sr-pn-btn')) return;
+                  if (!pausedAtTap || (t && t.closest && t.closest('.sr-heart, .sr-pn-btn'))) return;
                   setTimeout(function () { var k = np(); if (k && isPaused()) k.play(); }, 900);
                 });
               }
