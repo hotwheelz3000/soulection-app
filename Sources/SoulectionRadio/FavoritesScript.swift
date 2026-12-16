@@ -1302,6 +1302,18 @@ enum FavoritesScript {
                 });
               }
               if (!r.songCell.classList.contains('sr-song-cell')) r.songCell.classList.add('sr-song-cell');
+              // A tap on a song while the music is paused (as it is when the app starts) only
+              // moved the player to it: the site doesn't start playing. So after the site has
+              // jumped there, play is pressed if it's still paused. Not for the heart or the
+              // hidden Play next button.
+              if (!r.row.__srTapPlay) {
+                r.row.__srTapPlay = true;
+                r.row.addEventListener('click', function (e) {
+                  var t = e.target;
+                  if (t && t.closest && t.closest('.sr-heart, .sr-pn-btn')) return;
+                  setTimeout(function () { var k = np(); if (k && isPaused()) k.play(); }, 900);
+                });
+              }
               // Play next: swipe the row right; VoiceOver and keyboards get a hidden button.
               if (!r.row.__srSwipe) {
                 r.row.__srSwipe = true;
