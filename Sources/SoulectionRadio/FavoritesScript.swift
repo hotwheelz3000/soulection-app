@@ -1252,9 +1252,14 @@ enum FavoritesScript {
             }
             if (!box || box.querySelector('#episode-card-header, h1')) return;
             if (!box.hasAttribute('data-sr-noscroll')) box.setAttribute('data-sr-noscroll', '');
-            var card = playerCard();
-            var r = card && card.getBoundingClientRect();
-            var space = (r && r.height ? Math.round(r.height) + 12 : 0) + 'px';
+            // Whichever player is at the bottom: the mini player, or before anything plays the
+            // start-up player (it isn't playerCard()).
+            var tallest = 0;
+            [playerCard(), readyCard].concat([].slice.call(document.querySelectorAll('.sr-ready, .sr-glass-mini'))).forEach(function (c) {
+              var r = c && c.isConnected && c.getBoundingClientRect();
+              if (r && r.height && r.top < window.innerHeight && r.bottom > window.innerHeight - 4) tallest = Math.max(tallest, window.innerHeight - r.top);
+            });
+            var space = (tallest ? Math.round(tallest) + 12 : 0) + 'px';
             var root = document.documentElement;
             if (root.style.getPropertyValue('--sr-mini-space') !== space) root.style.setProperty('--sr-mini-space', space);
           }
@@ -2547,33 +2552,6 @@ enum FavoritesScript {
                 setTimeout(function () { showWelcome(true); }, 320);
               });
               list.appendChild(again);
-              // For fixing the show page's scrolling (5.5): copies how the open show page is
-              // built (the boxes from its tracklist up to the page, with their sizes and scroll
-              // settings) so it can be pasted to the developer. No personal data in it.
-              var layout = el('button', 'sr-btn sr-help-welcome', '<span>Copy page layout</span>');
-              layout.type = 'button';
-              layout.addEventListener('click', function () {
-                var text = pageLayoutReport();
-                var label = layout.querySelector('span');
-                function done(ok) {
-                  label.textContent = ok ? 'Copied. Paste it in the chat' : 'Couldn’t copy';
-                  setTimeout(function () { label.textContent = 'Copy page layout'; }, 2500);
-                }
-                function fallback() {
-                  var t = document.createElement('textarea');
-                  t.value = text; t.setAttribute('readonly', '');
-                  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-                  document.body.appendChild(t); t.select();
-                  var ok = false;
-                  try { ok = document.execCommand('copy'); } catch (e) {}
-                  t.remove(); done(ok);
-                }
-                try {
-                  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
-                  else fallback();
-                } catch (e) { fallback(); }
-              });
-              list.appendChild(layout);
               var foot = el('div', 'sr-help-build');
               list.appendChild(foot);
               panel.appendChild(head);
@@ -2591,40 +2569,6 @@ enum FavoritesScript {
             openPanel(helpPanel, closeHelp);
           }
           function closeHelp() { closePanel(helpPanel); }
-          function pageLayoutReport() {
-            var out = ['Soulection layout ' + buildLabel, 'page ' + location.pathname,
-              'window ' + window.innerWidth + 'x' + window.innerHeight + ' scrollY ' + Math.round(window.scrollY)];
-            var se = document.scrollingElement;
-            if (se) out.push('scrollingElement ' + se.tagName + ' sh ' + se.scrollHeight + ' ch ' + se.clientHeight);
-            function box(n) {
-              var cs = getComputedStyle(n), r = n.getBoundingClientRect();
-              var cls = typeof n.className === 'string' ? n.className.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
-              return n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (cls ? ' .' + cls : '') +
-                ' | pos ' + cs.position + ' disp ' + cs.display + ' ofy ' + cs.overflowY +
-                ' h ' + cs.height + ' maxh ' + cs.maxHeight + ' minh ' + cs.minHeight + ' flex ' + cs.flex +
-                ' | top ' + Math.round(r.top) + ' rh ' + Math.round(r.height) +
-                ' ch ' + n.clientHeight + ' sh ' + n.scrollHeight + ' st ' + Math.round(n.scrollTop);
-            }
-            var bar = document.querySelector('.sr-appbar');
-            if (bar) out.push('appbar ' + box(bar));
-            var card = typeof playerCard === 'function' ? playerCard() : null;
-            if (card) out.push('mini ' + box(card));
-            var root = document.documentElement, bcs = getComputedStyle(document.body);
-            out.push('mini-space var ' + (root.style.getPropertyValue('--sr-mini-space') || '(none)') +
-              ' | body pad-b ' + bcs.paddingBottom + ' h ' + bcs.height + ' ofy ' + bcs.overflowY +
-              ' | max scroll ' + (se ? se.scrollHeight - window.innerHeight : '?') + ' html ofy ' + getComputedStyle(root).overflowY +
-              ' classes ' + root.className);
-            var rows = pageRows();
-            if (!rows.length) { out.push('No tracklist rows: open a show page first.'); return out.join('\n'); }
-            out.push('rows ' + rows.length + ' | noscroll boxes ' + document.querySelectorAll('[data-sr-noscroll]').length);
-            out.push('row ' + box(rows[0].row));
-            out.push('last row ' + box(rows[rows.length - 1].row));
-            var after = [];
-            for (var sib = document.body.lastElementChild, k = 0; sib && k < 6; sib = sib.previousElementSibling, k++) after.push(box(sib));
-            out.push('body last children:\n  ' + after.join('\n  '));
-            for (var n = rows[0].row.parentElement, i = 0; n && i < 25; n = n.parentElement, i++) out.push(i + ' ' + box(n));
-            return out.join('\n');
-          }
 
           // Shows on each launch (once per app session, not on every page load) until
           // "Don't show again" is ticked.
