@@ -1302,21 +1302,6 @@ enum FavoritesScript {
                 });
               }
               if (!r.songCell.classList.contains('sr-song-cell')) r.songCell.classList.add('sr-song-cell');
-              // Only the time plays the song (5.5): a tap on the artist or song title does
-              // nothing, so a stray tap while scrolling doesn't jump the music. The heart and the
-              // hidden Play next button still work; swipes aren't taps.
-              if (!r.row.__srTimeOnly) {
-                r.row.__srTimeOnly = true;
-                r.row.addEventListener('click', function (e) {
-                  var t = e.target;
-                  if (!t || !t.closest) return;
-                  if (t.closest('.sr-heart, .sr-pn-btn')) return;
-                  var timeCell = this.querySelector(':scope > span');
-                  if (timeCell && timeCell.contains(t)) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                }, true);
-              }
               // Play next: swipe the row right; VoiceOver and keyboards get a hidden button.
               if (!r.row.__srSwipe) {
                 r.row.__srSwipe = true;
