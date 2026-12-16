@@ -1256,8 +1256,10 @@ enum FavoritesScript {
             // start-up player (it isn't playerCard()).
             var tallest = 0;
             [playerCard(), readyCard].concat([].slice.call(document.querySelectorAll('.sr-ready, .sr-glass-mini'))).forEach(function (c) {
+              // Its height only: while the page bounces at the bottom its position shifts, and
+              // going by that took the room away mid-bounce (the page snapped back up).
               var r = c && c.isConnected && c.getBoundingClientRect();
-              if (r && r.height && r.top < window.innerHeight && r.bottom > window.innerHeight - 4) tallest = Math.max(tallest, window.innerHeight - r.top);
+              if (r && r.height) tallest = Math.max(tallest, r.height);
             });
             var space = (tallest ? Math.round(tallest) + 12 : 0) + 'px';
             var root = document.documentElement;
