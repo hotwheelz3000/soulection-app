@@ -576,7 +576,10 @@ enum FavoritesScript {
             '.sr-empty{padding:24px 12px;text-align:center;color:' + MUTED + '}',
             'html.sr-lock,html.sr-lock body{overflow:hidden}',
             // A show page's tracklist box doesn't scroll on its own (see fixTracklistBox).
-            '[data-sr-noscroll]{overflow:visible!important}',
+            '[data-sr-noscroll]{overflow:visible!important;flex:none!important;height:auto!important;max-height:none!important}',
+            // Room at the very bottom of the page for the mini player, so the last song (or
+            // anything else at the bottom) can scroll up above it. Set from the player's height.
+            'body{padding-bottom:var(--sr-mini-space,0px)!important}',
             // The big player doesn't use sr-lock: switching the page's scrolling off and on makes
             // the phone redraw the whole page, and the covers behind then flashed in while it
             // closed. Only the top bar is hidden (it sits above the player); touches are kept
@@ -1240,7 +1243,8 @@ enum FavoritesScript {
           // but can still scroll a few pixels on its own, so a swipe that started on the songs
           // wiggled that box instead of moving the page. Its own scroll is switched off (the
           // page does all the scrolling, it looks the same), and space as tall as the mini
-          // player goes under it so the last song can scroll up above the player.
+          // player goes at the bottom of the page so the last song can scroll up above the player
+          // (space inside the box was ignored by the site's layout on the iPhone).
           function fixTracklistBox(row) {
             var box = null;
             for (var n = row.parentElement, i = 0; n && n !== document.body && i < 4; n = n.parentElement, i++) {
@@ -1250,8 +1254,9 @@ enum FavoritesScript {
             if (!box.hasAttribute('data-sr-noscroll')) box.setAttribute('data-sr-noscroll', '');
             var card = playerCard();
             var r = card && card.getBoundingClientRect();
-            var space = r && r.height ? Math.round(r.height) + 12 : 0;
-            if (box.__srSpace !== space) { box.__srSpace = space; box.style.paddingBottom = space + 'px'; }
+            var space = (r && r.height ? Math.round(r.height) + 12 : 0) + 'px';
+            var root = document.documentElement;
+            if (root.style.getPropertyValue('--sr-mini-space') !== space) root.style.setProperty('--sr-mini-space', space);
           }
 
           function renderRowHearts() {
